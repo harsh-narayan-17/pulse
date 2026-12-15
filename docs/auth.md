@@ -26,6 +26,7 @@ How Pulse signs users in and keeps sessions secure. The code is in `apps/api/app
   | ------ | -------- | -------- | ---- |
   | `pulse_access` | JWT (HS256): `sub` user, `sid` session, `jti` | 15 min | `/` |
   | `pulse_refresh` | random opaque token (only its SHA-256 is stored) | 30 days | `/api/v1/auth` |
+  | `pulse_session` | `1`: no secret; tells the web app's route guard a session may exist | 30 days | `/` |
 
   Both are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - **Immediate logout:** a session is a *family* of refresh tokens. Every authenticated request checks the access token's `sid` family is still live, so logout, logout-all and password reset take effect at once rather than when the JWT expires.
@@ -53,6 +54,10 @@ The browser must reach the API **through the web app's own origin**: Next.js rew
   | resend verification | 3 / h per user |
 
   Behind proxies, set `FORWARDED_HOPS` to the number of trusted proxies; the client IP is read that many entries from the right of `X-Forwarded-For`, never the spoofable leftmost value.
+
+  The Next.js rewrite does **not** append the browser's IP to `X-Forwarded-For`; it forwards whatever header the request arrived with (verified with a header echo). So:
+  - Local dev: every browser reaches the API as `127.0.0.1`, which means limits are per machine. The e2e suite therefore runs against an API started with `RATE_LIMIT_ENABLED=false`.
+  - Production (Phase 11): set `FORWARDED_HOPS` to match the real chain. That chain is the platform edge in front of Next.js, which sets the header, plus each proxy in front of the API that appends to it. Verify it with a header echo before launch, and never trust the leftmost entry.
 - **Ownership:** `app/common/ownership.get_owned_or_404` loads user-owned rows by `(id, user_id)` and returns `404` for other users' resources. This is on top of the database's composite foreign keys.
 
 ## Email

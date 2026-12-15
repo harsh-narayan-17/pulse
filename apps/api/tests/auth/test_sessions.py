@@ -7,7 +7,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.modules.auth.cookies import ACCESS_COOKIE, REFRESH_COOKIE, REFRESH_COOKIE_PATH
+from app.modules.auth.cookies import (
+    ACCESS_COOKIE,
+    REFRESH_COOKIE,
+    REFRESH_COOKIE_PATH,
+    SESSION_HINT_COOKIE,
+)
 from app.modules.auth.models import RefreshToken
 from app.modules.auth.tokens import ALGORITHM, create_access_token
 from app.modules.users.models import User
@@ -171,6 +176,7 @@ def test_expired_refresh_token_rejected(client: TestClient, db: Session) -> None
     assert response.status_code == 401
     assert error_code(response) == "session_expired"
     assert client.cookies.get(REFRESH_COOKIE) is None
+    assert client.cookies.get(SESSION_HINT_COOKIE) is None
 
 
 # --- Logout ------------------------------------------------------------------------------
@@ -184,6 +190,7 @@ def test_logout_ends_session_immediately(client: TestClient, make_client: Client
     assert response.status_code == 204
     assert client.cookies.get(ACCESS_COOKIE) is None
     assert client.cookies.get(REFRESH_COOKIE) is None
+    assert client.cookies.get(SESSION_HINT_COOKIE) is None
 
     # Copies of the old cookies no longer work.
     assert me(with_cookies(make_client, access=access)).status_code == 401

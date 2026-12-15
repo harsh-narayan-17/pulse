@@ -1,18 +1,234 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* Minimal base. Full design tokens from docs/design arrive in Phase 3. */
+/*
+ * Pulse design tokens: "Calm Precision" (docs/design/pulse_design_system.md).
+ *
+ * Spacing: the design's 4px grid maps onto Tailwind's numeric scale, NOT named tokens
+ * (named --spacing-* would hijack max-w-sm / max-w-lg in Tailwind v4):
+ *   xs = 1 (4px)  sm = 2 (8px)  md = 3 (12px)  lg = 4 (16px)
+ *   xl = 6 (24px) 2xl = 8 (32px) 3xl = 12 (48px)
+ *
+ * Colors are CSS variables switched by the `.dark` class (next-themes). Pulse names
+ * (bg-surface, text-on-surface-variant, border-hairline, ...) are used in app code;
+ * shadcn's semantic names (primary, muted, border, ...) point at the same values so
+ * library components match.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
 :root {
-  --background: #f9faf6;
-  --foreground: #1a1c1b;
+  --primary: #245341;
+  --primary-foreground: #ffffff;
+  --primary-container: #3d6b58;
+  --on-primary-container: #b8e9d2;
+  --secondary-container: #d0e4d9;
+  --on-secondary-container: #162a21;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffdad6;
+  --on-error-container: #93000a;
+  --warning: #9a6700;
+  --warning-container: #fef3c7;
+  --on-warning-container: #78350f;
+
+  --surface: #f9faf6;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #f3f4f1;
+  --surface-container: #edeeeb;
+  --surface-container-high: #e7e8e5;
+  --surface-container-highest: #e2e3e0;
+  --on-surface: #1a1c1b;
+  --on-surface-variant: #414944;
+  --outline: #717974;
+  --outline-variant: #c0c9c2;
+  --hairline: #e4e6e2;
+
+  --heatmap-0: #edeeeb;
+  --heatmap-1: #d0e4d9;
+  --heatmap-2: #85b59f;
+  --heatmap-3: #52806c;
+  --heatmap-4: #245341;
+
+  /* shadcn semantic aliases */
+  --background: var(--surface);
+  --foreground: var(--on-surface);
+  --card: var(--surface-container-lowest);
+  --card-foreground: var(--on-surface);
+  --popover: var(--surface-container-lowest);
+  --popover-foreground: var(--on-surface);
+  --secondary: var(--secondary-container);
+  --secondary-foreground: var(--on-secondary-container);
+  --muted: var(--surface-container);
+  --muted-foreground: var(--on-surface-variant);
+  --accent: var(--surface-container);
+  --accent-foreground: var(--on-surface);
+  --destructive: var(--error);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--primary);
+  --radius: 8px;
+}
+
+.dark {
+  --primary: #a0d1ba;
+  --primary-foreground: #033828;
+  --primary-container: #3d6b58;
+  --on-primary-container: #b8e9d2;
+  --secondary-container: #394b42;
+  --on-secondary-container: #d3e7dc;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+  --warning: #f0b429;
+  --warning-container: #4a3510;
+  --on-warning-container: #fde68a;
+
+  --surface: #111412;
+  --surface-container-lowest: #0c0f0d;
+  --surface-container-low: #1a1c1b;
+  --surface-container: #1e201e;
+  --surface-container-high: #282b29;
+  --surface-container-highest: #333533;
+  --on-surface: #e2e3e0;
+  --on-surface-variant: #c0c9c2;
+  --outline: #8a938d;
+  --outline-variant: #414944;
+  --hairline: #414944;
+
+  --heatmap-0: #232624;
+  --heatmap-1: #2f4a3d;
+  --heatmap-2: #3d6b58;
+  --heatmap-3: #6fa28a;
+  --heatmap-4: #a0d1ba;
+
+  /* Cards and popovers sit one step above the page in dark mode (as in Stitch). */
+  --card: var(--surface-container-low);
+  --popover: var(--surface-container-low);
 }
 
 @theme inline {
+  /* Pulse color tokens */
+  --color-primary: var(--primary);
+  --color-on-primary: var(--primary-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+  --color-warning: var(--warning);
+  --color-warning-container: var(--warning-container);
+  --color-on-warning-container: var(--on-warning-container);
+  --color-surface: var(--surface);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-hairline: var(--hairline);
+  --color-heatmap-0: var(--heatmap-0);
+  --color-heatmap-1: var(--heatmap-1);
+  --color-heatmap-2: var(--heatmap-2);
+  --color-heatmap-3: var(--heatmap-3);
+  --color-heatmap-4: var(--heatmap-4);
+
+  /* shadcn semantic colors */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Radius: sm 6, DEFAULT 8, md 10, lg 12 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Typography */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-spline-mono), ui-monospace, monospace;
+
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 42px;
+  --text-display-lg--letter-spacing: -0.025em;
+  --text-display-lg--font-weight: 600;
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 34px;
+  --text-display-lg-mobile--letter-spacing: -0.02em;
+  --text-display-lg-mobile--font-weight: 600;
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 30px;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 24px;
+  --text-headline-md--letter-spacing: -0.015em;
+  --text-headline-md--font-weight: 600;
+  --text-title-sm: 15px;
+  --text-title-sm--line-height: 20px;
+  --text-title-sm--letter-spacing: -0.01em;
+  --text-title-sm--font-weight: 600;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-label-lg: 13px;
+  --text-label-lg--line-height: 18px;
+  --text-label-lg--font-weight: 500;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.02em;
+  --text-label-sm--font-weight: 500;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--font-weight: 500;
+
+  /* Motion */
+  --ease-surface: cubic-bezier(0.2, 0, 0, 1);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-surface text-on-surface antialiased;
+  }
+  ::selection {
+    @apply bg-secondary-container text-on-secondary-container;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* All numbers line up: dates, counts, percentages. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
 }

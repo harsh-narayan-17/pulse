@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.email import memory_sender
-from app.modules.auth.cookies import ACCESS_COOKIE, REFRESH_COOKIE
+from app.modules.auth.cookies import ACCESS_COOKIE, REFRESH_COOKIE, SESSION_HINT_COOKIE
 from app.modules.auth.passwords import needs_rehash
 from app.modules.users.models import User
 from tests.auth.helpers import AUTH, PASSWORD, error_code, login, me, register
@@ -20,7 +20,9 @@ def test_register_creates_account_and_signs_in(client: TestClient, db: Session) 
     cookies = response.headers.get_list("set-cookie")
     access = next(c for c in cookies if c.startswith(f"{ACCESS_COOKIE}="))
     refresh = next(c for c in cookies if c.startswith(f"{REFRESH_COOKIE}="))
-    for cookie in (access, refresh):
+    hint = next(c for c in cookies if c.startswith(f"{SESSION_HINT_COOKIE}="))
+    assert hint.startswith(f"{SESSION_HINT_COOKIE}=1;")
+    for cookie in (access, refresh, hint):
         assert "HttpOnly" in cookie
         assert "SameSite=lax" in cookie
     assert "Path=/api/v1/auth" in refresh
