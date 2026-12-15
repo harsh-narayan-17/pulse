@@ -1,5 +1,5 @@
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -12,11 +12,15 @@ from sqlalchemy.orm import Session
 
 # Point the app at the dedicated test database *before* app modules are imported.
 os.environ["ENVIRONMENT"] = "test"
+os.environ["EMAIL_BACKEND"] = "memory"
+os.environ["FORWARDED_HOPS"] = "0"
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://pulse:pulse@localhost:5433/pulse_test"
 )
 
 from app.core.database import get_db
+from app.core.email import memory_sender
+from app.core.rate_limit import limiter
 from app.main import create_app
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -68,3 +72,28 @@ def app(db: Session) -> FastAPI:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def make_client(app: FastAPI) -> Iterator[Callable[[], TestClient]]:
+    """Factory for extra clients (separate cookie jars = separate browsers/devices)."""
+    clients: list[TestClient] = []
+
+    def factory() -> TestClient:
+        test_client = TestClient(app)
+        test_client.__enter__()
+        clients.append(test_client)
+        return test_client
+
+    yield factory
+    for test_client in clients:
+        test_client.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_global_state() -> Iterator[None]:
+    limiter.reset()
+    memory_sender.outbox.clear()
+    yield
+    limiter.reset()
+    memory_sender.outbox.clear()

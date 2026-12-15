@@ -1,0 +1,13 @@
+"""All versioned feature routes, mounted at /api/v1."""
+
+from fastapi import APIRouter, Depends
+
+from app.core.csrf import enforce_trusted_origin
+from app.modules.auth.router import router as auth_router
+from app.modules.users.router import router as users_router
+
+API_PREFIX = "/api/v1"
+
+api_router = APIRouter(prefix=API_PREFIX, dependencies=[Depends(enforce_trusted_origin)])
+api_router.include_router(auth_router)
+api_router.include_router(users_router)

@@ -79,6 +79,12 @@ uv run alembic downgrade -1
 
 The schema and its conventions (timezones, ISO weekdays, deadline rules, ownership constraints) are documented in [`docs/data-model.md`](docs/data-model.md).
 
+## Authentication
+
+Cookie-based sessions (Argon2id passwords, 15-minute JWT access cookie, rotating refresh cookie, immediate logout). Endpoints, security design and rate limits are in [`docs/auth.md`](docs/auth.md). In development, verification and password-reset emails are printed to the API log.
+
+To try it in Swagger, open http://localhost:8000/docs and call `POST /api/v1/auth/register`; the cookies are then used automatically for `/api/v1/users/me`.
+
 ## Backend conventions
 
 - Synchronous SQLAlchemy 2.0 with psycopg 3. FastAPI runs sync handlers in a threadpool, which keeps transactions, row locking and tests simple.
