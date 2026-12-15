@@ -1,0 +1,20 @@
+{
+  "name": "pulse",
+  "private": true,
+  "packageManager": "pnpm@10.18.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:migrate": "cd apps/api && uv run alembic upgrade head",
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "cd apps/api && uv run fastapi dev app/main.py --port 8000",
+    "lint": "pnpm lint:web && pnpm lint:api",
+    "lint:web": "pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web format:check",
+    "lint:api": "cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests",
+    "format": "pnpm --filter web format && cd apps/api && uv run ruff format . && uv run ruff check --fix .",
+    "test:api": "cd apps/api && uv run pytest"
+  }
+}
