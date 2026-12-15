@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api_v1 import api_router
 from app.common.schemas import ErrorResponse
 from app.core import model_registry  # noqa: F401  (registers all ORM models)
 from app.core.config import get_settings
@@ -8,8 +9,6 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
 from app.modules.health.router import router as health_router
-
-API_PREFIX = "/api/v1"
 
 
 def create_app() -> FastAPI:
@@ -40,7 +39,7 @@ def create_app() -> FastAPI:
 
     # Health checks live at the root so Cloud Run / load balancers can probe them.
     app.include_router(health_router)
-    # Feature routers are mounted under API_PREFIX from Phase 2 onwards.
+    app.include_router(api_router)
 
     return app
 

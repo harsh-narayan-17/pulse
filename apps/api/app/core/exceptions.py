@@ -24,9 +24,19 @@ class AppError(Exception):
     code: str = "bad_request"
     default_message: str = "The request could not be processed."
 
-    def __init__(self, message: str | None = None, *, details: Any = None) -> None:
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        code: str | None = None,
+        details: Any = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         self.message = message or self.default_message
+        if code is not None:
+            self.code = code
         self.details = details
+        self.headers = headers
         super().__init__(self.message)
 
 
@@ -54,6 +64,12 @@ class ConflictError(AppError):
     default_message = "The request conflicts with the current state."
 
 
+class RateLimitedError(AppError):
+    status_code = 429
+    code = "rate_limited"
+    default_message = "Too many requests. Please try again later."
+
+
 def error_response(status_code: int, code: str, message: str, details: Any = None) -> JSONResponse:
     body: dict[str, Any] = {"code": code, "message": message}
     if details is not None:
@@ -66,7 +82,10 @@ def error_response(status_code: int, code: str, message: str, details: Any = Non
 async def _app_error_handler(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, AppError):  # registered for this type only
         raise exc
-    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+    response = error_response(exc.status_code, exc.code, exc.message, exc.details)
+    if exc.headers:
+        response.headers.update(exc.headers)
+    return response
 
 
 async def _http_error_handler(_: Request, exc: Exception) -> JSONResponse:
