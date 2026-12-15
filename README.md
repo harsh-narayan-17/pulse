@@ -75,13 +75,20 @@ uv run alembic upgrade head
 uv run alembic downgrade -1
 ```
 
-`DATABASE_URL` is read from `apps/api/.env` via `app/core/config.py`; `alembic.ini` contains no credentials.
+`DATABASE_URL` is read from `apps/api/.env` via `app/core/config.py`; `alembic.ini` contains no credentials. Models are registered in `app/core/model_registry.py`. A test fails if a model changes without a matching migration.
+
+The schema and its conventions (timezones, ISO weekdays, deadline rules, ownership constraints) are documented in [`docs/data-model.md`](docs/data-model.md).
 
 ## Backend conventions
 
 - Synchronous SQLAlchemy 2.0 with psycopg 3. FastAPI runs sync handlers in a threadpool, which keeps transactions, row locking and tests simple.
 - Modules live in `app/modules/<name>/` (routes → services → data access → models/schemas). Business logic stays out of route handlers and out of the frontend.
 - All timestamps are stored in UTC; user-facing dates are evaluated in the user's IANA timezone.
+- Errors always use one envelope: `{"error": {"code", "message", "details"?, "request_id"}}`. Services raise `AppError` subclasses from `app/core/exceptions.py`; unexpected exceptions become a logged 500 without leaking internals.
+- Every response carries an `X-Request-ID` header (an incoming one is reused if it's safe). Logs are JSON lines when `LOG_FORMAT=json`.
+- List endpoints use `Page[T]` with `limit` (1–100, default 50) and `offset` (`app/common/pagination.py`).
+- Request bodies extend `APIInput`: unknown fields are rejected and strings are trimmed.
+- Tests run against the `pulse_test` database, migrated from scratch once per run; each test runs inside a transaction that is rolled back.
 
 ## Git workflow
 

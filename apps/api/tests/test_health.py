@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -19,7 +20,7 @@ def test_readiness_reaches_database(client: TestClient) -> None:
     assert response.json() == {"status": "ok", "database": "ok"}
 
 
-def test_readiness_reports_unreachable_database(client: TestClient) -> None:
+def test_readiness_reports_unreachable_database(app: FastAPI) -> None:
     dead_engine = create_engine(
         "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none",
         connect_args={"connect_timeout": 1},
@@ -29,8 +30,9 @@ def test_readiness_reports_unreachable_database(client: TestClient) -> None:
         with Session(dead_engine) as session:
             yield session
 
-    client.app.dependency_overrides[get_db] = broken_db  # type: ignore[attr-defined]
-    response = client.get("/health/ready")
+    app.dependency_overrides[get_db] = broken_db
+    with TestClient(app) as client:
+        response = client.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["database"] == "unreachable"
 

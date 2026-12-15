@@ -283,6 +283,8 @@ Three primary buckets:
 
 Do not introduce a fourth primary bucket for backlog.
 
+Task labels/categories (e.g. Work, Personal), shown in the Stitch mockups, are **not** part of V1.
+
 ### Task properties
 
 A task should support:
@@ -293,6 +295,7 @@ A task should support:
 - Due date, optional.
 - Due time, optional.
 - Manually selected bucket, when there is no due date.
+- Priority: low, normal or high (default normal). *Added in Phase 1 to match the Stitch design.*
 - Creation timestamp.
 - Completion timestamp.
 - User ID.
@@ -641,6 +644,8 @@ For flexible weekly activities, enforce the target count at the application/busi
 - due_at
 - due_date
 - completed_at
+- priority
+- sort_order
 - created_at
 - updated_at
 - archived_at

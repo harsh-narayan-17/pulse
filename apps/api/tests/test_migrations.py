@@ -1,26 +1,21 @@
-import os
-from pathlib import Path
-
 from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import Engine
 
-API_ROOT = Path(__file__).resolve().parents[1]
-
-
-def alembic_config() -> Config:
-    config = Config(str(API_ROOT / "alembic.ini"))
-    config.set_main_option("script_location", str(API_ROOT / "alembic"))
-    config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
-    return config
+from app.core.database import Base
+from tests.conftest import alembic_config
 
 
-def test_migrations_upgrade_and_downgrade_cleanly() -> None:
+def test_models_match_migrations(engine: Engine) -> None:
+    """Fails if a model changed without a corresponding Alembic migration."""
+    with engine.connect() as connection:
+        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        diff = compare_metadata(context, Base.metadata)
+    assert diff == []
+
+
+def test_migrations_downgrade_and_upgrade_cleanly(engine: Engine) -> None:
     config = alembic_config()
     command.downgrade(config, "base")
     command.upgrade(config, "head")
-
-    engine = create_engine(os.environ["DATABASE_URL"])
-    with engine.connect() as connection:
-        assert "alembic_version" in inspect(connection).get_table_names()
-    engine.dispose()
