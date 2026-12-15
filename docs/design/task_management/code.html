@@ -1,0 +1,576 @@
+<!DOCTYPE html><html lang="en" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasks — Pulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#3D6B58',
+        'success': '#245341',
+        'warning': '#9A6700',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'border-hairline': '#E4E6E2',
+        'heatmap-0': '#EDEEEB',
+        'heatmap-1': '#D0E4D9',
+        'heatmap-2': '#85B59F',
+        'heatmap-3': '#52806C',
+        'heatmap-4': '#245341',
+        'light-primary': '#245341',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#3D6B58',
+        'light-on-primary-container': '#B8E9D2',
+        'light-secondary': '#506259',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D0E4D9',
+        'light-on-secondary-container': '#162A21',
+        'light-tertiary': '#6D3D3B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD8',
+        'light-on-tertiary-container': '#4E2423',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9FAF6',
+        'light-on-background': '#1A1C1B',
+        'light-surface': '#F9FAF6',
+        'light-surface-dim': '#D9DAD7',
+        'light-surface-bright': '#F9FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F1',
+        'light-surface-container': '#EDEEEB',
+        'light-surface-container-high': '#E7E8E5',
+        'light-surface-container-highest': '#E2E3E0',
+        'light-on-surface': '#1A1C1B',
+        'light-surface-variant': '#DCE5DE',
+        'light-on-surface-variant': '#414944',
+        'light-outline': '#717974',
+        'light-outline-variant': '#C0C9C2',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#F0F1EE',
+        'light-inverse-primary': '#A0D1BA',
+        'dark-primary': '#A0D1BA',
+        'dark-on-primary': '#033828',
+        'dark-primary-container': '#3D6B58',
+        'dark-on-primary-container': '#B8E9D2',
+        'dark-secondary': '#B7CBC0',
+        'dark-on-secondary': '#23342C',
+        'dark-secondary-container': '#394B42',
+        'dark-on-secondary-container': '#D3E7DC',
+        'dark-tertiary': '#F9B6B2',
+        'dark-on-tertiary': '#4E2423',
+        'dark-tertiary-container': '#895452',
+        'dark-on-tertiary-container': '#FFD5D3',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E2E3E0',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A38',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#1A1C1B',
+        'dark-surface-container': '#1E201E',
+        'dark-surface-container-high': '#282B29',
+        'dark-surface-container-highest': '#333533',
+        'dark-on-surface': '#E2E3E0',
+        'dark-surface-variant': '#414944',
+        'dark-on-surface-variant': '#C0C9C2',
+        'dark-outline': '#8A938D',
+        'dark-outline-variant': '#414944',
+        'dark-inverse-surface': '#E2E3E0',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#396754',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 300; }
+    [hidden] { display: none !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Desktop Fixed Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:justify-between min-h-[1024px] bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-border-hairline dark:border-dark-outline-variant p-lg sticky top-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <a href="../today-dashboard/TodayDashboard.html" class="flex items-center gap-sm px-sm py-xs rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+          <span class="w-7 h-7 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;wght&#39; 400;">ecg</span>
+          </span>
+          <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface tracking-tight" data-design-text-token="title-sm">Pulse</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../today-dashboard/TodayDashboard.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">today</span>
+            <span data-design-text-token="label-lg">Today</span>
+          </a>
+          <a href="../task-management/TaskManagement.html" aria-current="page" class="flex items-center gap-md px-md py-sm rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">check_box</span>
+            <span data-design-text-token="label-lg">Tasks</span>
+          </a>
+          <a href="../routine-management/RoutineManagement.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">repeat</span>
+            <span data-design-text-token="label-lg">Routines</span>
+          </a>
+          <a href="../statistics/Statistics.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">bar_chart</span>
+            <span data-design-text-token="label-lg">Statistics</span>
+          </a>
+          <a href="../authentication/Authentication.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">settings</span>
+            <span data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-sm pt-lg border-t border-border-hairline dark:border-dark-outline-variant">
+        <div class="flex items-center gap-md px-sm py-xs">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAtCLjl_frMd7L1UeyFZnJ0F1xedEd8_iUWL8AM2RB7FORFCvgh259jJF7ExAMK-vSRRDp6jPUh5zjm6mN5R1V5-sMCQP3OBdErzCiXw3mPzzpdt7cDju37wJWjLWrDgXcJLijHzY0alg-MHekjYUV3lVjbfQcMrC_SgFiHqOBSu5NTsfgG_Xchbgy_Anqx5PWtV6WRkHDtl0HpKKh_iQSb8-oZtjEf5ZL_iWBpCr9oUFFY5ukp" alt="Claire Bennett" class="w-8 h-8 rounded-full object-cover border border-border-hairline dark:border-dark-outline-variant">
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-lg">Claire Bennett</span>
+            <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="label-sm">claire@pulse.app</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="../authentication/Authentication.html" class="inline-flex items-center gap-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[16px]">manage_accounts</span>
+            <span data-design-text-token="label-sm">Account</span>
+          </a>
+          <button type="button" id="theme-toggle-desktop" aria-label="Toggle color theme" class="inline-flex items-center gap-xs px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]" id="theme-icon-desktop">dark_mode</span>
+            <span data-design-text-token="label-sm" id="theme-label-desktop">Dark</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Sticky Header -->
+    <header class="lg:hidden sticky top-0 z-20 bg-light-surface/95 dark:bg-dark-surface/95 border-b border-border-hairline dark:border-dark-outline-variant px-lg py-md flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <span class="w-6 h-6 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: &#39;wght&#39; 400;">ecg</span>
+        </span>
+        <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Tasks</span>
+      </div>
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrAtCLjl_frMd7L1UeyFZnJ0F1xedEd8_iUWL8AM2RB7FORFCvgh259jJF7ExAMK-vSRRDp6jPUh5zjm6mN5R1V5-sMCQP3OBdErzCiXw3mPzzpdt7cDju37wJWjLWrDgXcJLijHzY0alg-MHekjYUV3lVjbfQcMrC_SgFiHqOBSu5NTsfgG_Xchbgy_Anqx5PWtV6WRkHDtl0HpKKh_iQSb8-oZtjEf5ZL_iWBpCr9oUFFY5ukp" alt="Claire Bennett" class="w-7 h-7 rounded-full object-cover border border-border-hairline dark:border-dark-outline-variant">
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 pb-24 lg:pb-2xl">
+      <div class="max-w-4xl mx-auto px-lg lg:px-2xl py-xl lg:py-2xl flex flex-col gap-xl">
+        <!-- Header & Segmented Tabs -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-lg">
+          <div class="flex flex-col gap-xs">
+            <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="display-lg">Tasks</h1>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Organize work across Today, Tomorrow, and Someday.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-sm">
+            <!-- COMPONENT: tabs-horizontal -->
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+              <div role="tablist" aria-label="Task horizon" class="inline-flex items-center p-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant gap-xs">
+                <button role="tab" id="tab-today" aria-selected="true" aria-controls="panel-today" tabindex="0" class="task-tab px-md py-1.5 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-lg border border-border-hairline dark:border-dark-outline-variant transition-colors duration-state-change cursor-pointer">
+                  <span data-design-text-token="label-lg">TODAY</span>
+                </button>
+                <button role="tab" id="tab-tomorrow" aria-selected="false" aria-controls="panel-tomorrow" tabindex="-1" class="task-tab px-md py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface font-label text-label-lg border border-transparent transition-colors duration-state-change cursor-pointer">
+                  <span data-design-text-token="label-lg">TOMORROW</span>
+                </button>
+                <button role="tab" id="tab-someday" aria-selected="false" aria-controls="panel-someday" tabindex="-1" class="task-tab px-md py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface font-label text-label-lg border border-transparent transition-colors duration-state-change cursor-pointer">
+                  <span data-design-text-token="label-lg">SOMEDAY</span>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" id="filter-backlog-btn" aria-pressed="false" class="inline-flex items-center gap-xs px-md py-1.5 rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface font-label text-label-sm cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-light-error dark:bg-dark-error"></span>
+              <span data-design-text-token="label-sm">Backlog (2)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Quick-Add Composer -->
+        <section aria-label="Create task" class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant p-lg flex flex-col gap-md">
+          <form id="task-composer" class="flex flex-col gap-md">
+            <div class="flex items-center gap-sm sm:gap-md">
+              <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0">add_task</span>
+              <input id="composer-title" type="text" placeholder="Task title — press Enter to add..." class="flex-1 min-w-0 bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+              <button type="button" id="toggle-composer-details" class="shrink-0 px-sm py-xs rounded font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">Details</button>
+              <!-- COMPONENT: button-primary -->
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="shrink-0 inline-flex items-center justify-center gap-sm px-md py-xs rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change cursor-pointer">
+                <span data-design-text-token="label-lg">Add task</span>
+              </button>
+            </div>
+
+            <!-- Progressive Disclosure Details Row -->
+            <div id="composer-details" class="pt-md border-t border-border-hairline dark:border-dark-outline-variant grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-sm">
+              <input id="composer-desc" type="text" placeholder="Notes or description..." class="sm:col-span-2 lg:col-span-4 px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant">
+              <select aria-label="Schedule date" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                <option value="today">Today (Dec 15)</option>
+                <option value="tomorrow">Tomorrow (Dec 16)</option>
+                <option value="someday">Someday (No date)</option>
+              </select>
+              <input type="time" aria-label="Optional time" value="10:00" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
+              <select aria-label="Priority" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                <option value="normal">Priority: Normal</option>
+                <option value="high">Priority: High</option>
+                <option value="low">Priority: Low</option>
+              </select>
+              <select aria-label="Category" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                <option>Work</option>
+                <option>Personal</option>
+                <option>Errands</option>
+                <option>Health</option>
+              </select>
+            </div>
+          </form>
+        </section>
+
+        <!-- PANEL: TODAY -->
+        <div role="tabpanel" id="panel-today" aria-labelledby="tab-today" tabindex="0" class="flex flex-col gap-xl">
+          <!-- Backlog Section (Missed Tasks Flagged After Day Ends) -->
+          <section id="backlog-section" class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-sm">
+                <span class="w-2 h-2 rounded-full bg-light-error dark:bg-dark-error"></span>
+                <h2 class="font-title text-title-sm text-light-error dark:text-dark-error" data-design-text-token="title-sm">Backlog</h2>
+                <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Incomplete from previous days</span>
+              </div>
+            </div>
+            <div class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant divide-y divide-border-hairline dark:divide-dark-outline-variant">
+              <div class="backlog-item flex flex-col sm:flex-row sm:items-center justify-between gap-sm sm:gap-md px-lg py-md">
+                <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                  <input type="checkbox" class="w-4 h-4 rounded-sm border-light-error text-light-primary bg-light-surface-container-lowest focus:ring-light-primary">
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Renew annual studio insurance</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Policy #ST-4490 · Admin · High priority</span>
+                  </div>
+                </label>
+                <div class="flex items-center gap-sm shrink-0 pl-7 sm:pl-0">
+                  <span class="px-sm py-0.5 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">Backlog · Dec 14</span>
+                  <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">Today</button>
+                  <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">Tomorrow</button>
+                </div>
+              </div>
+
+              <div class="backlog-item flex flex-col sm:flex-row sm:items-center justify-between gap-sm sm:gap-md px-lg py-md">
+                <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                  <input type="checkbox" class="w-4 h-4 rounded-sm border-light-error text-light-primary bg-light-surface-container-lowest focus:ring-light-primary">
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Send December client retainer invoice</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Work · Finance</span>
+                  </div>
+                </label>
+                <div class="flex items-center gap-sm shrink-0 pl-7 sm:pl-0">
+                  <span class="px-sm py-0.5 rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">Backlog · Dec 13</span>
+                  <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">Today</button>
+                  <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">Tomorrow</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Today Scheduled Section (Reorderable) -->
+          <section id="today-scheduled-section" class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-sm">
+                <h2 class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="title-sm">Tuesday, Dec 15</h2>
+                <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Includes tasks moved from Tomorrow</span>
+              </div>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">3 tasks</span>
+            </div>
+            <ul id="today-reorder-list" class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant divide-y divide-border-hairline dark:divide-dark-outline-variant">
+              <li class="group flex items-center justify-between gap-md px-lg py-md hover:bg-light-surface-container-low/50 dark:hover:bg-dark-surface-container">
+                <div class="flex items-center gap-sm flex-1 min-w-0">
+                  <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant cursor-grab">drag_indicator</span>
+                  <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest focus:ring-light-primary">
+                    <div class="flex flex-col min-w-0">
+                      <div class="flex items-center gap-sm">
+                        <span class="w-2 h-2 rounded-full bg-warning shrink-0" title="High priority"></span>
+                        <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Product design critique</span>
+                      </div>
+                      <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Work · Auto-moved from Tomorrow</span>
+                    </div>
+                  </label>
+                </div>
+                <div class="flex items-center gap-md shrink-0">
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">09:30 AM</span>
+                  <div class="flex items-center gap-xs">
+                    <button type="button" aria-label="Move up" class="move-up p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[16px]">arrow_upward</span></button>
+                    <button type="button" aria-label="Move down" class="move-down p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[16px]">arrow_downward</span></button>
+                  </div>
+                </div>
+              </li>
+
+              <li class="group flex items-center justify-between gap-md px-lg py-md hover:bg-light-surface-container-low/50 dark:hover:bg-dark-surface-container">
+                <div class="flex items-center gap-sm flex-1 min-w-0">
+                  <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant cursor-grab">drag_indicator</span>
+                  <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest focus:ring-light-primary">
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Dentist checkup</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Health · Downtown clinic</span>
+                    </div>
+                  </label>
+                </div>
+                <div class="flex items-center gap-md shrink-0">
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">02:00 PM</span>
+                  <div class="flex items-center gap-xs">
+                    <button type="button" aria-label="Move up" class="move-up p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[16px]">arrow_upward</span></button>
+                    <button type="button" aria-label="Move down" class="move-down p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[16px]">arrow_downward</span></button>
+                  </div>
+                </div>
+              </li>
+
+              <li class="group flex items-center justify-between gap-md px-lg py-md hover:bg-light-surface-container-low/50 dark:hover:bg-dark-surface-container">
+                <div class="flex items-center gap-sm flex-1 min-w-0">
+                  <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant cursor-grab">drag_indicator</span>
+                  <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" class="task-check w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest focus:ring-light-primary">
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Draft January reading list</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Personal · Scheduled from Someday</span>
+                    </div>
+                  </label>
+                </div>
+                <div class="flex items-center gap-md shrink-0">
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Anytime</span>
+                  <div class="flex items-center gap-xs">
+                    <button type="button" aria-label="Move up" class="move-up p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[16px]">arrow_upward</span></button>
+                    <button type="button" aria-label="Move down" class="move-down p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[16px]">arrow_downward</span></button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <!-- PANEL: TOMORROW -->
+        <div role="tabpanel" id="panel-tomorrow" aria-labelledby="tab-tomorrow" tabindex="0" hidden class="flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-sm">
+              <h2 class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Wednesday, Dec 16</h2>
+              <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Moves to Today automatically at midnight</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">3 tasks</span>
+          </div>
+          <ul class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant divide-y divide-border-hairline dark:divide-dark-outline-variant">
+            <li class="flex items-center justify-between gap-md px-lg py-md">
+              <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest">
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Prepare slides for Thursday sync</span>
+              </label>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">10:00 AM</span>
+            </li>
+            <li class="flex items-center justify-between gap-md px-lg py-md">
+              <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest">
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Pick up dry cleaning</span>
+              </label>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">05:30 PM</span>
+            </li>
+            <li class="flex items-center justify-between gap-md px-lg py-md">
+              <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest">
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Review Q1 budget notes</span>
+              </label>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Anytime</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- PANEL: SOMEDAY -->
+        <div role="tabpanel" id="panel-someday" aria-labelledby="tab-someday" tabindex="0" hidden class="flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-sm">
+              <h2 class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Someday</h2>
+              <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Dated tasks auto-move when due</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">3 tasks</span>
+          </div>
+          <ul class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant divide-y divide-border-hairline dark:divide-dark-outline-variant">
+            <li class="flex items-center justify-between gap-md px-lg py-md">
+              <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest">
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Organize desk cable tray</span>
+              </label>
+              <div class="flex items-center gap-xs shrink-0">
+                <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Today</button>
+                <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Tomorrow</button>
+              </div>
+            </li>
+            <li class="flex items-center justify-between gap-md px-lg py-md">
+              <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest">
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Research standing desk mat options</span>
+              </label>
+              <div class="flex items-center gap-xs shrink-0">
+                <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Today</button>
+                <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Tomorrow</button>
+              </div>
+            </li>
+            <li class="flex items-center justify-between gap-md px-lg py-md">
+              <label data-component-id="checkbox-standard" data-component-type="checkbox" data-component-variant="standard" class="inline-flex items-center gap-md cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" class="w-4 h-4 rounded-sm border-light-outline-variant text-light-primary bg-light-surface-container-lowest">
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Back up photo archive to cold storage</span>
+              </label>
+              <div class="flex items-center gap-xs shrink-0">
+                <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Today</button>
+                <button type="button" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">Tomorrow</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-t border-border-hairline dark:border-dark-outline-variant px-sm py-xs grid grid-cols-4">
+      <a href="../today-dashboard/TodayDashboard.html" class="flex flex-col items-center justify-center py-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]">today</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Today</span>
+      </a>
+      <a href="../task-management/TaskManagement.html" aria-current="page" class="flex flex-col items-center justify-center py-xs text-light-primary dark:text-dark-primary">
+        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">check_box</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Tasks</span>
+      </a>
+      <a href="../routine-management/RoutineManagement.html" class="flex flex-col items-center justify-center py-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]">repeat</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Routines</span>
+      </a>
+      <a href="../statistics/Statistics.html" class="flex flex-col items-center justify-center py-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Stats</span>
+      </a>
+    </nav>
+
+    <button type="button" onclick="document.getElementById(&#39;composer-title&#39;).focus()" aria-label="Add task" class="lg:hidden fixed bottom-20 right-4 z-30 w-12 h-12 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-md flex items-center justify-center cursor-pointer">
+      <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;wght&#39; 400;">add</span>
+    </button>
+  </div>
+
+  <script>
+    document.getElementById('theme-toggle-desktop')?.addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      html.classList.toggle('light', !isDark);
+    });
+
+    // Tabs switching
+    const tabs = document.querySelectorAll('.task-tab');
+    const panels = ['panel-today', 'panel-tomorrow', 'panel-someday'].map(id => document.getElementById(id));
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => {
+          const active = t === tab;
+          t.setAttribute('aria-selected', active);
+          t.tabIndex = active ? 0 : -1;
+          t.className = active
+            ? 'task-tab px-md py-1.5 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-lg border border-border-hairline dark:border-dark-outline-variant transition-colors duration-state-change cursor-pointer'
+            : 'task-tab px-md py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface font-label text-label-lg border border-transparent transition-colors duration-state-change cursor-pointer';
+        });
+        const targetId = tab.getAttribute('aria-controls');
+        panels.forEach(p => { p.hidden = p.id !== targetId; });
+      });
+    });
+
+    // Reorder Today tasks
+    document.getElementById('today-reorder-list')?.addEventListener('click', (e) => {
+      const up = e.target.closest('.move-up');
+      const down = e.target.closest('.move-down');
+      if (up) {
+        const li = up.closest('li');
+        if (li.previousElementSibling) li.parentNode.insertBefore(li, li.previousElementSibling);
+      } else if (down) {
+        const li = down.closest('li');
+        if (li.nextElementSibling) li.parentNode.insertBefore(li.nextElementSibling, li);
+      }
+    });
+
+    // Toggle composer details
+    document.getElementById('toggle-composer-details')?.addEventListener('click', () => {
+      const details = document.getElementById('composer-details');
+      details.hidden = !details.hidden;
+    });
+
+    // Backlog filter toggle
+    document.getElementById('filter-backlog-btn')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const pressed = btn.getAttribute('aria-pressed') === 'true';
+      const next = !pressed;
+      btn.setAttribute('aria-pressed', String(next));
+      btn.classList.toggle('bg-light-error-container', next);
+      btn.classList.toggle('text-light-on-error-container', next);
+      btn.classList.toggle('border-light-error', next);
+      const scheduledSection = document.getElementById('today-scheduled-section');
+      if (scheduledSection) scheduledSection.hidden = next;
+      if (next) document.getElementById('tab-today')?.click();
+    });
+  </script>
+
+
+</body></html>

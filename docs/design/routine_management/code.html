@@ -1,0 +1,588 @@
+<!DOCTYPE html><html lang="en" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Routines — Pulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#3D6B58',
+        'success': '#245341',
+        'warning': '#9A6700',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'border-hairline': '#E4E6E2',
+        'heatmap-0': '#EDEEEB',
+        'heatmap-1': '#D0E4D9',
+        'heatmap-2': '#85B59F',
+        'heatmap-3': '#52806C',
+        'heatmap-4': '#245341',
+        'light-primary': '#245341',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#3D6B58',
+        'light-on-primary-container': '#B8E9D2',
+        'light-secondary': '#506259',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D0E4D9',
+        'light-on-secondary-container': '#162A21',
+        'light-tertiary': '#6D3D3B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD8',
+        'light-on-tertiary-container': '#4E2423',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9FAF6',
+        'light-on-background': '#1A1C1B',
+        'light-surface': '#F9FAF6',
+        'light-surface-dim': '#D9DAD7',
+        'light-surface-bright': '#F9FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F1',
+        'light-surface-container': '#EDEEEB',
+        'light-surface-container-high': '#E7E8E5',
+        'light-surface-container-highest': '#E2E3E0',
+        'light-on-surface': '#1A1C1B',
+        'light-surface-variant': '#DCE5DE',
+        'light-on-surface-variant': '#414944',
+        'light-outline': '#717974',
+        'light-outline-variant': '#C0C9C2',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#F0F1EE',
+        'light-inverse-primary': '#A0D1BA',
+        'dark-primary': '#A0D1BA',
+        'dark-on-primary': '#033828',
+        'dark-primary-container': '#3D6B58',
+        'dark-on-primary-container': '#B8E9D2',
+        'dark-secondary': '#B7CBC0',
+        'dark-on-secondary': '#23342C',
+        'dark-secondary-container': '#394B42',
+        'dark-on-secondary-container': '#D3E7DC',
+        'dark-tertiary': '#F9B6B2',
+        'dark-on-tertiary': '#4E2423',
+        'dark-tertiary-container': '#895452',
+        'dark-on-tertiary-container': '#FFD5D3',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E2E3E0',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A38',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#1A1C1B',
+        'dark-surface-container': '#1E201E',
+        'dark-surface-container-high': '#282B29',
+        'dark-surface-container-highest': '#333533',
+        'dark-on-surface': '#E2E3E0',
+        'dark-surface-variant': '#414944',
+        'dark-on-surface-variant': '#C0C9C2',
+        'dark-outline': '#8A938D',
+        'dark-outline-variant': '#414944',
+        'dark-inverse-surface': '#E2E3E0',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#396754',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'wght' 300; }
+    [hidden] { display: none !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Desktop Fixed Left Sidebar -->
+    <aside class="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:justify-between min-h-[1024px] bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-border-hairline dark:border-dark-outline-variant p-lg sticky top-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <a href="../today-dashboard/TodayDashboard.html" class="flex items-center gap-sm px-sm py-xs rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+          <span class="w-7 h-7 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;wght&#39; 400;">ecg</span>
+          </span>
+          <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface tracking-tight" data-design-text-token="title-sm">Pulse</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../today-dashboard/TodayDashboard.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">today</span>
+            <span data-design-text-token="label-lg">Today</span>
+          </a>
+          <a href="../task-management/TaskManagement.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">check_box</span>
+            <span data-design-text-token="label-lg">Tasks</span>
+          </a>
+          <a href="../routine-management/RoutineManagement.html" aria-current="page" class="flex items-center gap-md px-md py-sm rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">repeat</span>
+            <span data-design-text-token="label-lg">Routines</span>
+          </a>
+          <a href="../statistics/Statistics.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">bar_chart</span>
+            <span data-design-text-token="label-lg">Statistics</span>
+          </a>
+          <a href="../authentication/Authentication.html" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]">settings</span>
+            <span data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-sm pt-lg border-t border-border-hairline dark:border-dark-outline-variant">
+        <div class="flex items-center gap-md px-sm py-xs">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAtCLjl_frMd7L1UeyFZnJ0F1xedEd8_iUWL8AM2RB7FORFCvgh259jJF7ExAMK-vSRRDp6jPUh5zjm6mN5R1V5-sMCQP3OBdErzCiXw3mPzzpdt7cDju37wJWjLWrDgXcJLijHzY0alg-MHekjYUV3lVjbfQcMrC_SgFiHqOBSu5NTsfgG_Xchbgy_Anqx5PWtV6WRkHDtl0HpKKh_iQSb8-oZtjEf5ZL_iWBpCr9oUFFY5ukp" alt="Claire Bennett" class="w-8 h-8 rounded-full object-cover border border-border-hairline dark:border-dark-outline-variant">
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-lg">Claire Bennett</span>
+            <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="label-sm">claire@pulse.app</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="../authentication/Authentication.html" class="inline-flex items-center gap-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[16px]">manage_accounts</span>
+            <span data-design-text-token="label-sm">Account</span>
+          </a>
+          <button type="button" id="theme-toggle-desktop" aria-label="Toggle color theme" class="inline-flex items-center gap-xs px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]">dark_mode</span>
+            <span data-design-text-token="label-sm">Dark</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Compact Header -->
+    <header class="lg:hidden sticky top-0 z-20 bg-light-surface/95 dark:bg-dark-surface/95 border-b border-border-hairline dark:border-dark-outline-variant px-lg py-md flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <span class="w-6 h-6 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: &#39;wght&#39; 400;">ecg</span>
+        </span>
+        <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Routines</span>
+      </div>
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrAtCLjl_frMd7L1UeyFZnJ0F1xedEd8_iUWL8AM2RB7FORFCvgh259jJF7ExAMK-vSRRDp6jPUh5zjm6mN5R1V5-sMCQP3OBdErzCiXw3mPzzpdt7cDju37wJWjLWrDgXcJLijHzY0alg-MHekjYUV3lVjbfQcMrC_SgFiHqOBSu5NTsfgG_Xchbgy_Anqx5PWtV6WRkHDtl0HpKKh_iQSb8-oZtjEf5ZL_iWBpCr9oUFFY5ukp" alt="Claire Bennett" class="w-7 h-7 rounded-full object-cover border border-border-hairline dark:border-dark-outline-variant">
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 pb-24 lg:pb-2xl">
+      <div class="max-w-4xl mx-auto px-lg lg:px-2xl py-xl lg:py-2xl flex flex-col gap-2xl">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-lg">
+          <div class="flex flex-col gap-xs">
+            <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="display-lg">Routines</h1>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Collections of recurring activities with independent schedules.</p>
+          </div>
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" id="open-routine-modal" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true" style="font-variation-settings: &#39;wght&#39; 400;">add</span>
+            <span data-design-text-token="label-lg">New routine</span>
+          </button>
+        </div>
+
+        <!-- Routine 1: Personal Development -->
+        <section aria-labelledby="routine-pd-heading" class="flex flex-col gap-sm">
+          <div class="flex flex-wrap items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <h2 id="routine-pd-heading" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Personal Development</h2>
+              <span class="px-sm py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Growth</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">5 activities</span>
+            </div>
+            <div class="flex items-center gap-xs">
+              <button type="button" class="open-activity-modal inline-flex items-center gap-xs px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface hover:bg-light-surface-container cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">add</span>
+                <span data-design-text-token="label-sm">Add activity</span>
+              </button>
+              <button type="button" aria-label="Edit routine" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+              <button type="button" aria-label="Archive routine" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant divide-y divide-border-hairline dark:divide-dark-outline-variant">
+            <!-- Read 20 pages — Daily -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">menu_book</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Read 20 pages</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Daily</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+
+            <!-- Gym — 3 times per week (Flexible frequency) -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-start gap-md min-w-0 flex-1">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">fitness_center</span>
+                </span>
+                <div class="flex flex-col gap-xs min-w-0 flex-1">
+                  <div class="flex items-center gap-sm">
+                    <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Gym</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">· 3 times per week</span>
+                  </div>
+                  <div class="flex items-center gap-sm">
+                    <div class="w-24 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high overflow-hidden shrink-0">
+                      <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary" style="width: 66%;"></div>
+                    </div>
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2/3 completed this week</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+
+            <!-- Journal — Monday, Wednesday, Saturday -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">edit_note</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Journal</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Monday, Wednesday, Saturday</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+
+            <!-- Learn something new — Weekly -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">psychology</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Learn something new</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Weekly · Tuesdays</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+
+            <!-- Review finances — Monthly -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md bg-light-surface-container-low/40 dark:bg-dark-surface-container/40">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-on-surface-variant shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Review finances</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Monthly · 1st of month</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Paused</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Routine 2: Health -->
+        <section aria-labelledby="routine-health-heading" class="flex flex-col gap-sm">
+          <div class="flex flex-wrap items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <h2 id="routine-health-heading" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Health</h2>
+              <span class="px-sm py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Wellness</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">3 activities</span>
+            </div>
+            <div class="flex items-center gap-xs">
+              <button type="button" class="open-activity-modal inline-flex items-center gap-xs px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface hover:bg-light-surface-container cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">add</span>
+                <span data-design-text-token="label-sm">Add activity</span>
+              </button>
+              <button type="button" aria-label="Edit routine" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+              <button type="button" aria-label="Archive routine" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant divide-y divide-border-hairline dark:divide-dark-outline-variant">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">water_drop</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Drink 3L water</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Daily</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">directions_walk</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Walk 10,000 steps</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Daily</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+
+            <!-- Swimming — Twice per week -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-md px-lg py-md">
+              <div class="flex items-start gap-md min-w-0 flex-1">
+                <span class="w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">pool</span>
+                </span>
+                <div class="flex flex-col gap-xs min-w-0 flex-1">
+                  <div class="flex items-center gap-sm">
+                    <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="body-md">Swimming</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">· Twice per week</span>
+                  </div>
+                  <div class="flex items-center gap-sm">
+                    <div class="w-24 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high overflow-hidden shrink-0">
+                      <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary" style="width: 50%;"></div>
+                    </div>
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1/2 completed this week</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span class="px-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Active</span>
+                <button type="button" aria-label="Edit activity" class="open-activity-modal p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">edit</span></button>
+                <button type="button" aria-label="Archive activity" class="p-xs rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer"><span class="material-symbols-outlined text-[18px]">archive</span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Activity & Recurrence Configuration Modal -->
+    <!-- COMPONENT: modal-standard -->
+    <dialog id="routine-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="modal-standard-01-title" aria-describedby="modal-standard-01-desc modal-standard-01-body" class="w-full max-w-lg rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant p-xl text-light-on-surface dark:text-dark-on-surface shadow-lg backdrop:bg-light-on-surface/20">
+      <header class="flex items-start justify-between gap-md pb-lg border-b border-border-hairline dark:border-dark-outline-variant">
+        <div class="flex flex-col gap-xs">
+          <h2 id="modal-standard-01-title" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Configure activity</h2>
+          <p id="modal-standard-01-desc" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Add an activity inside a routine and set its recurrence.</p>
+        </div>
+        <button type="button" id="close-routine-modal" aria-label="Close dialog" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </header>
+
+      <form id="routine-form" class="flex flex-col gap-lg pt-lg">
+        <div id="modal-standard-01-body" class="flex flex-col gap-md">
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+            <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Activity name</span>
+            <input type="text" required placeholder="e.g. Gym" class="w-full px-md py-sm rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+          </label>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Routine</span>
+              <select class="w-full px-md py-sm rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                <option>Personal Development</option>
+                <option>Health</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Recurrence</span>
+              <select id="recurrence-select" class="w-full px-md py-sm rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                <option value="daily">Daily</option>
+                <option value="weekdays">Selected weekdays</option>
+                <option value="flexible" selected>Flexible weekly frequency</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="custom">Custom recurrence</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="flexible-target-row" class="flex items-center justify-between p-md rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-border-hairline dark:border-dark-outline-variant">
+            <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-sm">Weekly target</span>
+            <select aria-label="Times per week" class="px-sm py-xs rounded border border-border-hairline dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface font-mono text-mono-sm text-light-on-surface">
+              <option>2 times / week</option>
+              <option selected>3 times / week</option>
+              <option>4 times / week</option>
+              <option>5 times / week</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between pt-xs">
+            <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-sm">Active immediately</span>
+            <input type="checkbox" checked aria-label="Active immediately" class="w-4 h-4 rounded-sm border-light-primary text-light-primary focus:ring-light-primary">
+          </div>
+        </div>
+
+        <footer class="flex items-center justify-end gap-sm pt-lg border-t border-border-hairline dark:border-dark-outline-variant">
+          <button type="button" id="cancel-routine-modal" class="px-lg py-sm rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-border-hairline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-container-low cursor-pointer">
+            <span data-design-text-token="label-lg">Cancel</span>
+          </button>
+          <button type="submit" class="px-lg py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:bg-light-primary-container cursor-pointer">
+            <span data-design-text-token="label-lg">Save activity</span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- Free Plan Upgrade Modal (Triggered when adding a second routine on Free plan) -->
+    <dialog id="upgrade-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="upgrade-modal-title" class="w-full max-w-md rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-border-hairline dark:border-dark-outline-variant p-xl text-light-on-surface dark:text-dark-on-surface shadow-lg backdrop:bg-light-on-surface/20">
+      <header class="flex items-start justify-between gap-md pb-md border-b border-border-hairline dark:border-dark-outline-variant">
+        <div class="flex flex-col gap-xs">
+          <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary uppercase tracking-wider" data-design-text-token="mono-sm">Pulse Premium</span>
+          <h2 id="upgrade-modal-title" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Create multiple routines</h2>
+        </div>
+        <button type="button" id="close-upgrade-modal" aria-label="Close dialog" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </header>
+      <div class="py-lg flex flex-col gap-md">
+        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+          The Free plan includes 1 routine with unlimited activities, full task management, and backlog tracking. Upgrade to Premium for:
+        </p>
+        <ul class="flex flex-col gap-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+          <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-[16px] text-light-primary">check</span><span>Unlimited separate routines</span></li>
+          <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-[16px] text-light-primary">check</span><span>Routine &amp; activity-level analytics</span></li>
+          <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-[16px] text-light-primary">check</span><span>Historical consistency heatmaps</span></li>
+        </ul>
+      </div>
+      <footer class="flex items-center justify-end gap-sm pt-md border-t border-border-hairline dark:border-dark-outline-variant">
+        <button type="button" id="dismiss-upgrade-modal" class="px-lg py-sm rounded bg-light-surface-container-lowest border border-border-hairline text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low cursor-pointer">
+          <span data-design-text-token="label-lg">Stay on Free</span>
+        </button>
+        <button type="button" id="confirm-upgrade-modal" class="px-lg py-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container cursor-pointer">
+          <span data-design-text-token="label-lg">Upgrade to Premium</span>
+        </button>
+      </footer>
+    </dialog>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-t border-border-hairline dark:border-dark-outline-variant px-sm py-xs grid grid-cols-4">
+      <a href="../today-dashboard/TodayDashboard.html" class="flex flex-col items-center justify-center py-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]">today</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Today</span>
+      </a>
+      <a href="../task-management/TaskManagement.html" class="flex flex-col items-center justify-center py-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]">check_box</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Tasks</span>
+      </a>
+      <a href="../routine-management/RoutineManagement.html" aria-current="page" class="flex flex-col items-center justify-center py-xs text-light-primary dark:text-dark-primary">
+        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">repeat</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Routines</span>
+      </a>
+      <a href="../statistics/Statistics.html" class="flex flex-col items-center justify-center py-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Stats</span>
+      </a>
+    </nav>
+
+    <button type="button" id="mobile-new-routine" aria-label="New routine" class="lg:hidden fixed bottom-20 right-4 z-30 w-12 h-12 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-md flex items-center justify-center cursor-pointer">
+      <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;wght&#39; 400;">add</span>
+    </button>
+  </div>
+
+  <script>
+    const dialog = document.getElementById('routine-modal');
+    const upgradeDialog = document.getElementById('upgrade-modal');
+    document.getElementById('open-routine-modal')?.addEventListener('click', () => upgradeDialog?.showModal());
+    document.getElementById('mobile-new-routine')?.addEventListener('click', () => upgradeDialog?.showModal());
+    document.querySelectorAll('.open-activity-modal, .edit-routine').forEach(btn => btn.addEventListener('click', () => dialog?.showModal()));
+    document.getElementById('close-routine-modal')?.addEventListener('click', () => dialog?.close());
+    document.getElementById('cancel-routine-modal')?.addEventListener('click', () => dialog?.close());
+    document.getElementById('routine-form')?.addEventListener('submit', (e) => { e.preventDefault(); dialog?.close(); });
+    document.getElementById('close-upgrade-modal')?.addEventListener('click', () => upgradeDialog?.close());
+    document.getElementById('dismiss-upgrade-modal')?.addEventListener('click', () => upgradeDialog?.close());
+    document.getElementById('confirm-upgrade-modal')?.addEventListener('click', () => upgradeDialog?.close());
+    document.getElementById('recurrence-select')?.addEventListener('change', (e) => {
+      const row = document.getElementById('flexible-target-row');
+      if (row) row.hidden = e.target.value !== 'flexible';
+    });
+    document.getElementById('theme-toggle-desktop')?.addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      html.classList.toggle('light', !isDark);
+    });
+  </script>
+
+
+</body></html>
