@@ -57,6 +57,14 @@ export function LoginForm() {
   return (
     <AuthCard title="Welcome back" description="Sign in to your personal workspace.">
       <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
+        {params.get("account") === "deleted" && !login.error && (
+          <p
+            role="status"
+            className="rounded border border-hairline bg-surface-container-low px-3 py-2 text-body-sm text-on-surface"
+          >
+            Your account and all of its data were deleted.
+          </p>
+        )}
         <FormError>{errorMessage(login.error)}</FormError>
         <FormField
           label="Email"

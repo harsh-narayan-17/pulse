@@ -39,3 +39,14 @@ class PasswordResetRequestIn(APIInput):
 class PasswordResetConfirmIn(APIInput):
     token: OpaqueToken
     new_password: NewPassword
+
+
+class PasswordChangeIn(APIInput):
+    current_password: AnyPassword
+    new_password: NewPassword
+
+
+class AccountDeleteIn(APIInput):
+    """Deleting an account needs the password again, even with a valid session."""
+
+    password: AnyPassword

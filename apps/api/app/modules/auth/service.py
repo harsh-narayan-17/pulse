@@ -14,7 +14,7 @@ refreshing at once), where a sibling token is issued instead.
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.orm import Session
 
 from app.common.time import utcnow
@@ -312,4 +312,66 @@ def reset_password(db: Session, raw_token: str, new_password: str) -> None:
     # Receiving the reset link proves control of the inbox.
     if user.email_verified_at is None:
         user.email_verified_at = now
+    db.commit()
+
+
+# --- Account settings ----------------------------------------------------------------
+
+
+class InvalidPasswordError(AppError):
+    status_code = 400
+    code = "invalid_password"
+    default_message = "Your current password is incorrect."
+
+
+def _check_password(user: User, password: str, message: str | None = None) -> None:
+    if not verify_password(user.password_hash, password):
+        raise InvalidPasswordError(message)
+
+
+def change_password(
+    db: Session,
+    user: User,
+    session_id: uuid.UUID,
+    current_password: str,
+    new_password: str,
+    sender: EmailSender,
+) -> None:
+    """Set a new password. This session stays signed in; every other session ends,
+    and the owner gets an email in case it wasn't them."""
+    _check_password(user, current_password)
+    if verify_password(user.password_hash, new_password):
+        raise AppError(
+            "Choose a password different from your current one.", code="password_unchanged"
+        )
+    user.password_hash = hash_password(new_password)
+    db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.family_id != session_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    db.commit()
+    sender.send(
+        EmailMessage(
+            to=user.email,
+            subject="Your Pulse password was changed",
+            text=(
+                f"Hi {user.name},\n\nThe password for your Pulse account was just changed, and "
+                "your other devices were signed out. If this wasn't you, reset your password "
+                f"now: {get_settings().web_app_url}/forgot-password"
+            ),
+        )
+    )
+
+
+def delete_account(db: Session, user: User, password: str) -> None:
+    """Permanently delete the user and everything they own. Every table references
+    users with ON DELETE CASCADE, so one statement removes routines, activities,
+    history, tasks, subscriptions and sessions."""
+    _check_password(user, password, "That password is incorrect.")
+    db.execute(delete(User).where(User.id == user.id))
     db.commit()
