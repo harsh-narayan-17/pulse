@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Inbox, Plus, RotateCcw, Sun, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef } from "react";
 
@@ -12,6 +12,12 @@ import { Pill } from "@/components/pulse/pill";
 import { ProgressBar } from "@/components/pulse/progress-bar";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useTaskActions } from "@/features/tasks/api";
 import type { Task } from "@/lib/api/types";
 import { useMe } from "@/lib/auth/hooks";
@@ -220,13 +226,24 @@ function TaskRow({ task, backlog = false }: { task: Task; backlog?: boolean }) {
         )}
       </span>
       {backlog ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => update.mutate({ id: task.id, schedule: "tomorrow" })}
-        >
-          <RotateCcw /> Reschedule
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="secondary" size="sm" aria-label={`Reschedule "${task.title}"`}>
+              <RotateCcw /> Reschedule
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => update.mutate({ id: task.id, schedule: "today" })}>
+              <Sun /> Today
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => update.mutate({ id: task.id, schedule: "tomorrow" })}>
+              <CalendarDays /> Tomorrow
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => update.mutate({ id: task.id, schedule: "someday" })}>
+              <Inbox /> Someday
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : (
         <>
           {task.due_time && (

@@ -88,7 +88,9 @@ test("Today loads in one request and keeps routines and tasks in step", async ({
   await expect(progress).toContainText("1 / 2 tasks");
 
   // Rescheduling the backlog task to tomorrow moves it and updates both counts.
-  await page.getByRole("button", { name: "Reschedule" }).click();
+  await page.getByRole("button", { name: 'Reschedule "Overdue report"' }).click();
+  await expect(page.getByRole("menuitem", { name: "Someday" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
   await expect(page.getByText("Overdue report")).toBeHidden();
   await expect(progress).toContainText("Nothing overdue");
   await expect(page.getByText("1 scheduled")).toBeVisible();

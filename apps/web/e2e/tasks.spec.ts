@@ -33,13 +33,16 @@ test("tasks are placed, edited, completed and removed on the real API", async ({
   await expect(row(page, "Q4 review")).toContainText("09:30 AM");
   await page.getByRole("tab", { name: "TODAY" }).click();
 
-  // Reorder, and it sticks after a reload. (The arrows are hidden on small screens.)
-  if (test.info().project.name !== "mobile") {
+  // Reorder, and it sticks after a reload. Phones use a compact menu per row.
+  if (test.info().project.name === "mobile") {
+    await page.getByRole("button", { name: 'Reorder "Call dentist"' }).click();
+    await page.getByRole("menuitem", { name: "Move up" }).click();
+  } else {
     await page.getByRole("button", { name: "Move up" }).nth(1).click();
-    await expect(page.locator("li").first()).toContainText("Call dentist");
-    await page.reload();
-    await expect(page.locator("li").first()).toContainText("Call dentist");
   }
+  await expect(page.locator("li").first()).toContainText("Call dentist");
+  await page.reload();
+  await expect(page.locator("li").first()).toContainText("Call dentist");
 
   // Complete; persisted.
   await page.getByRole("checkbox", { name: 'Mark "Buy stamps" done' }).click();
