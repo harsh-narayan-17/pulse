@@ -8,6 +8,7 @@ import { ActivityIcon } from "@/components/pulse/activity-icon";
 import { PageHeader } from "@/components/pulse/page-header";
 import { Panel, SectionHeading } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
+import { SampleDataNote } from "@/components/pulse/sample-note";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
 import { UpgradeDialog } from "@/components/pulse/upgrade-dialog";
 import {
@@ -128,10 +129,10 @@ export function StatisticsView() {
         }
       />
 
-      <p className="-mt-4 rounded border border-dashed border-hairline px-3 py-2 text-body-sm text-on-surface-variant">
+      <SampleDataNote>
         Sample data. Real statistics are calculated from your completion history once tracking is
         live.
-      </p>
+      </SampleDataNote>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map((m) => (

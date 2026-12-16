@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.modules.routine_activities.models import RecurrenceType, RoutineActivity
 from app.modules.routine_execution.models import RoutineCompletion, RoutineOccurrence
 from app.modules.routines.models import Routine
+from app.modules.subscriptions.models import Subscription, SubscriptionPlan, SubscriptionStatus
 from app.modules.tasks.models import Task, TaskBucket
 from app.modules.users.models import User
 
@@ -90,3 +91,15 @@ def make_task(db: Session, user: User, **overrides: Any) -> Task:
     db.add(task)
     db.flush()
     return task
+
+
+def make_subscription(db: Session, user: User, **overrides: Any) -> Subscription:
+    fields: dict[str, Any] = {
+        "user_id": user.id,
+        "plan": SubscriptionPlan.PREMIUM,
+        "status": SubscriptionStatus.ACTIVE,
+    }
+    subscription = Subscription(**(fields | overrides))
+    db.add(subscription)
+    db.flush()
+    return subscription

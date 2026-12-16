@@ -16,6 +16,7 @@ import { useMemo, useRef, useState } from "react";
 import { MobileFab, PageContainer } from "@/components/layout/app-shell";
 import { TaskCheckbox } from "@/components/pulse/checks";
 import { PageHeader } from "@/components/pulse/page-header";
+import { SampleDataNote } from "@/components/pulse/sample-note";
 import { ListPanel, Panel, SectionHeading } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
@@ -89,6 +90,10 @@ export function TasksView() {
           </>
         }
       />
+
+      <SampleDataNote>
+        Sample data. Tasks connect to your account in a later phase; changes here reset on reload.
+      </SampleDataNote>
 
       <Composer key={view} defaultBucket={view} inputRef={titleInput} />
 

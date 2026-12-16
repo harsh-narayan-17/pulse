@@ -8,6 +8,7 @@ import { MobileFab, PageContainer } from "@/components/layout/app-shell";
 import { ActivityIcon } from "@/components/pulse/activity-icon";
 import { RoutineRing, TaskCheckbox } from "@/components/pulse/checks";
 import { PageHeader } from "@/components/pulse/page-header";
+import { SampleDataNote } from "@/components/pulse/sample-note";
 import { Panel, SectionHeading } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
 import { ProgressBar } from "@/components/pulse/progress-bar";
@@ -57,6 +58,11 @@ export function TodayView() {
           </Button>
         }
       />
+
+      <SampleDataNote>
+        Sample data. Routine tracking and tasks connect to your account in the next phases; your
+        real routines are on the Routines page.
+      </SampleDataNote>
 
       <Panel
         role="region"

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/app-shell";
 import { FormError, inputClass, selectClass } from "@/components/pulse/form-field";
 import { PageHeader } from "@/components/pulse/page-header";
+import { ListSkeleton } from "@/components/pulse/states";
 import { Panel } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
@@ -30,7 +31,17 @@ import { cn } from "@/lib/utils";
 
 export function SettingsView() {
   const { data: user } = useMe();
-  if (!user) return null;
+  if (!user) {
+    return (
+      <PageContainer width="4xl">
+        <PageHeader
+          title="Settings"
+          description="Manage your profile, preferences, and sessions."
+        />
+        <ListSkeleton rows={3} />
+      </PageContainer>
+    );
+  }
   return (
     <PageContainer width="4xl">
       <PageHeader title="Settings" description="Manage your profile, preferences, and sessions." />

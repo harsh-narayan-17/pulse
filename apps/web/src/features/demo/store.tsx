@@ -14,7 +14,6 @@ interface DemoStore {
   activities: Activity[];
   today: TodayActivity[];
   tasks: Task[];
-  renameRoutine: (id: string, name: string, description?: string) => void;
   toggleActivity: (activityId: string) => void;
   addActivity: (input: Omit<Activity, "id">) => void;
   updateActivity: (id: string, patch: Partial<Omit<Activity, "id">>) => void;
@@ -38,7 +37,7 @@ let counter = 0;
 const newId = (prefix: string) => `${prefix}-new-${++counter}`;
 
 export function DemoStoreProvider({ children }: { children: ReactNode }) {
-  const [routines, setRoutines] = useState(MOCK_ROUTINES);
+  const [routines] = useState(MOCK_ROUTINES);
   const [activities, setActivities] = useState(MOCK_ACTIVITIES);
   const [today, setToday] = useState(MOCK_TODAY);
   const [tasks, setTasks] = useState(MOCK_TASKS);
@@ -49,8 +48,6 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       activities,
       today,
       tasks,
-      renameRoutine: (id, name, description) =>
-        setRoutines((rows) => rows.map((r) => (r.id === id ? { ...r, name, description } : r))),
       toggleActivity: (activityId) =>
         setToday((rows) =>
           rows.map((r) => (r.activityId === activityId ? { ...r, done: !r.done } : r)),
