@@ -12,12 +12,13 @@ import { SampleDataNote } from "@/components/pulse/sample-note";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
 import { UpgradeDialog } from "@/components/pulse/upgrade-dialog";
 import {
+  MOCK_ACTIVITIES,
   MOCK_ACTIVITY_STATS,
   MOCK_MONTH_LEVELS,
   MOCK_ROUTINE_TREND,
+  MOCK_ROUTINES,
   MOCK_TASK_TREND,
 } from "@/features/demo/mock-data";
-import { useDemoStore } from "@/features/demo/store";
 import { describeRecurrence } from "@/features/demo/types";
 import { useMe } from "@/lib/auth/hooks";
 import { addDays } from "@/lib/dates";
@@ -54,7 +55,7 @@ function zonedParts(date: Date, timeZone?: string) {
 export function StatisticsView() {
   const [range, setRange] = useState<Range>("weekly");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const store = useDemoStore();
+  const store = { routines: MOCK_ROUTINES, activities: MOCK_ACTIVITIES };
   const { data: user } = useMe();
   const now = useMemo(() => new Date(), []);
   const today = zonedParts(now, user?.timezone);

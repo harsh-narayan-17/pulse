@@ -4,16 +4,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { api } from "@/lib/api/client";
+import { useHydrationSafe } from "@/lib/api/hydration";
 import type { User } from "@/lib/api/types";
 
 export const meQueryKey = ["users", "me"] as const;
 
 export function useMe() {
-  return useQuery({
-    queryKey: meQueryKey,
-    queryFn: () => api.get<User>("/users/me"),
-    staleTime: 5 * 60_000,
-  });
+  return useHydrationSafe(
+    useQuery({
+      queryKey: meQueryKey,
+      queryFn: () => api.get<User>("/users/me"),
+      staleTime: 5 * 60_000,
+    }),
+  );
 }
 
 export interface LoginInput {

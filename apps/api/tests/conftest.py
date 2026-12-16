@@ -22,6 +22,7 @@ from app.core.database import get_db
 from app.core.email import memory_sender
 from app.core.rate_limit import limiter
 from app.main import create_app
+from tests.clock import Clock
 
 API_ROOT = Path(__file__).resolve().parents[1]
 
@@ -97,3 +98,11 @@ def _isolate_global_state() -> Iterator[None]:
     yield
     limiter.reset()
     memory_sender.outbox.clear()
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    """Freeze the clock that routine execution and tasks read (see tests/clock.py)."""
+    frozen = Clock()
+    monkeypatch.setattr("app.common.time.utcnow", lambda: frozen.now)
+    return frozen

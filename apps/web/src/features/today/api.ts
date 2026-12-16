@@ -5,16 +5,19 @@ import { toast } from "sonner";
 
 import { routineKeys } from "@/features/routines/api";
 import { api, ApiError } from "@/lib/api/client";
+import { useHydrationSafe } from "@/lib/api/hydration";
 import type { Agenda, AgendaItem, Occurrence } from "@/lib/api/types";
 
 /** Under the "routines" prefix, so any routine/activity change refreshes it too. */
 export const agendaKey = [...routineKeys.all, "agenda", "today"] as const;
 
 export function useTodayAgenda() {
-  return useQuery({
-    queryKey: agendaKey,
-    queryFn: () => api.get<Agenda>("/routines/agenda"),
-  });
+  return useHydrationSafe(
+    useQuery({
+      queryKey: agendaKey,
+      queryFn: () => api.get<Agenda>("/routines/agenda"),
+    }),
+  );
 }
 
 /** What clicking an activity's check does. All period logic stays on the server; this

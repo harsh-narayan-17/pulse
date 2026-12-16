@@ -16,7 +16,7 @@ from app.modules.routine_execution import service as execution
 from app.modules.routine_execution.models import RoutineCompletion
 from app.modules.routines import service as routines
 from app.modules.routines.schemas import RoutineCreateIn
-from tests.routines.conftest import Clock
+from tests.clock import Clock
 
 MON = date(2027, 1, 4)
 

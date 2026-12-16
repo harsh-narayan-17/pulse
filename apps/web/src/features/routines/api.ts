@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
+import { useHydrationSafe } from "@/lib/api/hydration";
 import type { Activity, Entitlements, Page, Recurrence, Routine } from "@/lib/api/types";
 
 export const routineKeys = {
@@ -12,19 +13,23 @@ export const routineKeys = {
 export const entitlementsKey = ["users", "me", "entitlements"] as const;
 
 export function useRoutines(includeArchived: boolean) {
-  return useQuery({
-    queryKey: routineKeys.list(includeArchived),
-    queryFn: () =>
-      api.get<Page<Routine>>(`/routines?limit=100&include_archived=${includeArchived}`),
-    select: (page) => page.items,
-  });
+  return useHydrationSafe(
+    useQuery({
+      queryKey: routineKeys.list(includeArchived),
+      queryFn: () =>
+        api.get<Page<Routine>>(`/routines?limit=100&include_archived=${includeArchived}`),
+      select: (page) => page.items,
+    }),
+  );
 }
 
 export function useEntitlements() {
-  return useQuery({
-    queryKey: entitlementsKey,
-    queryFn: () => api.get<Entitlements>("/users/me/entitlements"),
-  });
+  return useHydrationSafe(
+    useQuery({
+      queryKey: entitlementsKey,
+      queryFn: () => api.get<Entitlements>("/users/me/entitlements"),
+    }),
+  );
 }
 
 export interface RoutineInput {

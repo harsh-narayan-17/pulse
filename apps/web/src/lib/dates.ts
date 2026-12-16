@@ -58,3 +58,22 @@ export function addDays(date: Date, days: number): Date {
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
+
+/** "09:30" -> "09:30 AM". */
+export function formatClock(time: string): string {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+/** Format a calendar date ("2027-01-08") as-is, without timezone shifts: "Fri, Jan 8". */
+export function formatDateOnly(
+  isoDate: string,
+  options: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" },
+): string {
+  const [y = 1970, m = 1, d = 1] = isoDate.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  );
+}

@@ -7,16 +7,22 @@ import { useMemo, useRef } from "react";
 import { MobileFab, PageContainer } from "@/components/layout/app-shell";
 import { TaskCheckbox } from "@/components/pulse/checks";
 import { PageHeader } from "@/components/pulse/page-header";
-import { SampleDataNote } from "@/components/pulse/sample-note";
 import { Panel, SectionHeading } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
 import { ProgressBar } from "@/components/pulse/progress-bar";
-import { EmptyState } from "@/components/pulse/states";
+import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
-import { useDemoStore } from "@/features/demo/store";
-import { formatClock, type Task } from "@/features/demo/types";
+import { useTaskActions, useTasks } from "@/features/tasks/api";
+import type { Task } from "@/lib/api/types";
 import { useMe } from "@/lib/auth/hooks";
-import { addDays, firstName, formatMonthDay, formatShortDate, greeting } from "@/lib/dates";
+import {
+  addDays,
+  firstName,
+  formatClock,
+  formatDateOnly,
+  formatShortDate,
+  greeting,
+} from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 import { useTodayAgenda } from "./api";
@@ -25,18 +31,20 @@ import { TodayRoutines } from "./today-routines";
 
 export function TodayView() {
   const { data: user } = useMe();
-  const store = useDemoStore();
   const taskInput = useRef<HTMLInputElement>(null);
   const now = useMemo(() => new Date(), []);
   const tz = user?.timezone;
 
   const routineSummary = useTodayAgenda().data?.summary ?? { total: 0, completed: 0 };
 
-  const todayTasks = store.tasks.filter((t) => t.bucket === "today");
-  const backlog = todayTasks.filter((t) => t.backlogFrom && !t.done);
-  const scheduled = todayTasks.filter((t) => !t.backlogFrom);
-  const doneTasks = todayTasks.filter((t) => t.done).length;
-  const tomorrowCount = store.tasks.filter((t) => t.bucket === "tomorrow").length;
+  const tasks = useTasks({ bucket: "today" });
+  const tomorrow = useTasks({ bucket: "tomorrow", state: "pending" });
+  const todayTasks = tasks.data?.items ?? [];
+  const backlog = todayTasks.filter((t) => t.is_backlog);
+  const scheduled = todayTasks.filter((t) => !t.is_backlog);
+  const doneTasks = todayTasks.filter((t) => t.status === "completed").length;
+  const tomorrowCount = tomorrow.data?.total ?? 0;
+  const { create } = useTaskActions();
 
   const focusTaskInput = () => {
     taskInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -54,11 +62,6 @@ export function TodayView() {
           </Button>
         }
       />
-
-      <SampleDataNote>
-        Tasks are sample data until the next phase. Routines are live: checking one off records it
-        on your account.
-      </SampleDataNote>
 
       <Panel
         role="region"
@@ -99,11 +102,15 @@ export function TodayView() {
                 inputRef={taskInput}
                 placeholder="Add a task for today…"
                 icon={<Plus />}
-                onSubmit={(title) => store.addTask({ title, bucket: "today" })}
+                onSubmit={(title) => create.mutate({ title, schedule: "today" })}
               />
             }
           >
-            {todayTasks.length === 0 ? (
+            {tasks.isPending ? (
+              <ListSkeleton rows={3} className="rounded-none border-0" />
+            ) : tasks.isError ? (
+              <ErrorState className="rounded-none border-0" onRetry={() => tasks.refetch()} />
+            ) : todayTasks.length === 0 ? (
               <EmptyState
                 className="rounded-none border-0"
                 icon={<Check />}
@@ -188,8 +195,8 @@ function ProgressSummary({
 }
 
 function TaskRow({ task, backlog = false }: { task: Task; backlog?: boolean }) {
-  const store = useDemoStore();
-  const { data: user } = useMe();
+  const { toggle, archive, update } = useTaskActions();
+  const done = task.status === "completed";
   return (
     <li
       className={cn(
@@ -200,41 +207,50 @@ function TaskRow({ task, backlog = false }: { task: Task; backlog?: boolean }) {
       )}
     >
       <TaskCheckbox
-        checked={task.done}
-        onCheckedChange={() => store.toggleTask(task.id)}
+        checked={done}
+        onCheckedChange={() => toggle.mutate(task)}
         tone={backlog ? "error" : "default"}
-        aria-label={`Mark "${task.title}" ${task.done ? "not done" : "done"}`}
+        aria-label={`Mark "${task.title}" ${done ? "not done" : "done"}`}
       />
       <span className="flex min-w-0 flex-1 flex-col">
         <span
           className={cn(
             "truncate text-body-md",
-            task.done ? "text-on-surface-variant line-through" : "text-on-surface",
+            done ? "text-on-surface-variant line-through" : "text-on-surface",
           )}
         >
           {task.title}
         </span>
-        {backlog && task.backlogFrom && (
+        {backlog && task.due_date && (
           <span className="font-mono text-mono-sm text-error">
-            Backlog · Due {formatMonthDay(new Date(`${task.backlogFrom}T12:00:00`), user?.timezone)}
+            Backlog · Due {formatDateOnly(task.due_date, { month: "short", day: "numeric" })}
           </span>
         )}
       </span>
       {backlog ? (
-        <Button variant="secondary" size="sm" onClick={() => store.moveTask(task.id, "tomorrow")}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => update.mutate({ id: task.id, schedule: "tomorrow" })}
+        >
           <RotateCcw /> Reschedule
         </Button>
       ) : (
         <>
-          {task.time && (
-            <span className="font-mono text-mono-sm text-on-surface-variant">
-              {formatClock(task.time)}
+          {task.due_time && (
+            <span
+              className={cn(
+                "font-mono text-mono-sm",
+                task.is_overdue ? "text-error" : "text-on-surface-variant",
+              )}
+            >
+              {formatClock(task.due_time)}
             </span>
           )}
           <button
             type="button"
             aria-label={`Delete "${task.title}"`}
-            onClick={() => store.deleteTask(task.id)}
+            onClick={() => archive.mutate(task)}
             className="rounded p-1 text-on-surface-variant transition-opacity hover:bg-surface-container hover:text-error focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
           >
             <Trash2 className="size-4" />
