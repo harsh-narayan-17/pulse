@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PLAN_SWITCH_AVAILABLE, useSetPlan } from "@/features/routines/api";
 import {
   Dialog,
   DialogClose,
@@ -15,7 +16,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-/** "Pulse Premium" upsell modal. Payments are post-launch, so upgrading just informs. */
+/**
+ * "Pulse Premium" upsell modal. Payments are post-launch: in production, upgrading
+ * just informs; in development it switches the plan so Premium can be tried.
+ */
 export function UpgradeDialog({
   open,
   onOpenChange,
@@ -31,6 +35,7 @@ export function UpgradeDialog({
   benefits?: string[];
   dismissLabel?: string;
 }) {
+  const setPlan = useSetPlan();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -61,14 +66,27 @@ export function UpgradeDialog({
           </DialogClose>
           <Button
             size="lg"
+            disabled={setPlan.isPending}
             onClick={() => {
-              onOpenChange(false);
-              toast("Premium is coming soon", {
-                description: "Upgrades open after launch. Your Free plan keeps working as is.",
+              if (!PLAN_SWITCH_AVAILABLE) {
+                onOpenChange(false);
+                toast("Premium is coming soon", {
+                  description: "Upgrades open after launch. Your Free plan keeps working as is.",
+                });
+                return;
+              }
+              setPlan.mutate("premium", {
+                onSuccess: () => {
+                  onOpenChange(false);
+                  toast.success("Premium is on", {
+                    description: "Development mode: switched without payment.",
+                  });
+                },
+                onError: () => toast.error("Couldn't switch plan. Please try again."),
               });
             }}
           >
-            Upgrade to Premium
+            {PLAN_SWITCH_AVAILABLE ? "Switch to Premium (dev)" : "Upgrade to Premium"}
           </Button>
         </DialogFooter>
       </DialogContent>
