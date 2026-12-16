@@ -9,6 +9,7 @@ from app.modules.routine_execution.router import router as execution_router
 from app.modules.routines.router import router as routines_router
 from app.modules.subscriptions.router import router as subscriptions_router
 from app.modules.tasks.router import router as tasks_router
+from app.modules.today.router import router as today_router
 from app.modules.users.router import router as users_router
 
 API_PREFIX = "/api/v1"
@@ -21,3 +22,4 @@ api_router.include_router(execution_router)  # before routines: /routines/agenda
 api_router.include_router(routines_router)
 api_router.include_router(activities_router)
 api_router.include_router(tasks_router)
+api_router.include_router(today_router)

@@ -86,12 +86,19 @@ export interface AgendaItem {
   occurrence: Occurrence;
 }
 
+export interface AgendaRoutine {
+  id: string;
+  name: string;
+  description: string | null;
+  items: AgendaItem[];
+}
+
 export interface Agenda {
   date: string;
   today: string;
   week_start: string;
   week_end: string;
-  routines: { id: string; name: string; description: string | null; items: AgendaItem[] }[];
+  routines: AgendaRoutine[];
   summary: { total: number; completed: number };
 }
 
@@ -133,4 +140,20 @@ export interface TaskInput {
   due_time?: string | null;
   schedule?: TaskSchedule | null;
   bucket?: TaskBucket | null;
+}
+
+/** `GET /today`. All counts and placement are computed by the server. */
+export interface Today {
+  date: string;
+  timezone: string;
+  week_start: string;
+  week_end: string;
+  routines: AgendaRoutine[];
+  active_routines: { id: string; name: string }[];
+  tasks: Task[];
+  tomorrow: { date: string; pending: number };
+  summary: {
+    routines: { total: number; completed: number };
+    tasks: { total: number; completed: number; backlog: number };
+  };
 }

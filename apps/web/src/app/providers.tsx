@@ -8,6 +8,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/client";
 
+const TOAST_BOTTOM = "calc(80px + env(safe-area-inset-bottom))";
+
 function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
@@ -29,7 +31,12 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
         <TooltipProvider delayDuration={300}>
           {children}
-          <Toaster position="bottom-center" />
+          {/* Above the mobile bottom nav (shown below lg), so actions like Undo stay reachable. */}
+          <Toaster
+            position="bottom-center"
+            offset={{ bottom: TOAST_BOTTOM }}
+            mobileOffset={{ bottom: TOAST_BOTTOM }}
+          />
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
