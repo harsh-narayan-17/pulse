@@ -44,9 +44,24 @@ users ─┬─ subscriptions            (history; tier is derived, never stored
 | `daily` | `{}` |
 | `weekdays` | `{"weekdays": [1, 3, 6]}` |
 | `times_per_week` | `{"target_count": 3}` |
-| `weekly` | `{"interval": 1}` |
-| `monthly` | `{"interval": 1}` |
-| `custom` | defined in Phase 5 |
+| `weekly` | `{"interval": 1}`: once per Monday–Sunday week, on any day |
+| `monthly` | `{"interval": 1}`: once per calendar month, on any day |
+| `custom` | reserved; the API rejects it until the standard types are reliable |
+
+The API takes and returns recurrence as one object, for example `{"type": "weekdays", "weekdays": [1, 3, 6]}`. Pydantic validates it as a discriminated union (`app/modules/recurrence/schemas.py`):
+- Unknown fields are rejected.
+- Weekdays must be unique ISO numbers and are stored sorted.
+- `target_count` must be 1–7.
+- `interval` is fixed at 1 in V1. Every-N-weeks/months would need an anchor date, which isn't modelled yet.
+
+### Routine management rules (Phase 4)
+
+- **Active routine** = `archived_at IS NULL`. The plan's `max_active_routines` (Free: 1) is checked when a routine is created *and* when one is restored. The check runs under a lock on the user's row, so concurrent requests can't exceed it. A downgraded user keeps existing routines but can't add more.
+- **Archive vs. delete:**
+  - Archive is always allowed and keeps everything.
+  - `DELETE` permanently removes a routine or activity only if it has **no occurrences**. Otherwise it returns `409 routine_has_history` / `activity_has_history`, because history is never removed by ordinary operations.
+- An archived routine accepts no new, moved or restored activities (`409 routine_archived`). Its activities stay listed under it with `include_archived=true`.
+- **Ordering:** `PUT /routines/order` and `PUT /routines/{id}/activities/order` take the complete list of non-archived ids. Missing, extra or duplicate ids return `422 invalid_order`. New and restored items go to the end.
 
 ### Tasks
 
@@ -64,3 +79,4 @@ users ─┬─ subscriptions            (history; tier is derived, never stored
 - A user with no current subscription is on the **free** plan.
 - A partial unique index allows at most one *current* subscription (`active`, `trialing`, `past_due`) per user; ended ones remain as history.
 - `provider = 'internal'` until payment integration (post-launch).
+- **Entitlements:** `app/modules/subscriptions/entitlements.py` is the only place that maps a plan to what it allows (`max_active_routines`, `routine_statistics`, `historical_analytics`). Services ask it; the frontend reads `GET /api/v1/users/me/entitlements`. Nothing checks plan names directly.

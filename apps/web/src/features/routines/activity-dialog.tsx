@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { ACTIVITY_ICONS, ActivityIcon } from "@/components/pulse/activity-icon";
-import { inputClass, selectClass } from "@/components/pulse/form-field";
+import { FormError, inputClass, selectClass } from "@/components/pulse/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,46 +15,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useDemoStore } from "@/features/demo/store";
-import { type Activity, type Recurrence, WEEKDAYS } from "@/features/demo/types";
+import { ApiError, fieldErrors } from "@/lib/api/client";
+import type { Activity, IsoWeekday, Recurrence, RecurrenceType, Routine } from "@/lib/api/types";
+import { defaultRecurrence, ISO_WEEKDAYS, RECURRENCE_OPTIONS } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
-type RecurrenceType = Recurrence["type"];
-
-const RECURRENCE_OPTIONS: { value: RecurrenceType; label: string }[] = [
-  { value: "daily", label: "Daily" },
-  { value: "weekdays", label: "Selected weekdays" },
-  { value: "weekly_target", label: "Flexible weekly frequency" },
-  { value: "weekly", label: "Weekly" },
-  { value: "monthly", label: "Monthly" },
-];
-
-function initialRecurrence(type: RecurrenceType, existing?: Recurrence): Recurrence {
-  if (existing?.type === type) return existing;
-  switch (type) {
-    case "daily":
-      return { type };
-    case "weekdays":
-      return { type, days: [0, 2, 4] };
-    case "weekly_target":
-      return { type, timesPerWeek: 3 };
-    case "weekly":
-      return { type, day: 0 };
-    case "monthly":
-      return { type, dayOfMonth: 1 };
-  }
-}
+import { useActivityActions } from "./api";
 
 /** "Configure activity" modal from the Stitch routines screen (create + edit). */
 export function ActivityDialog({
   open,
   onOpenChange,
   activity,
+  routines,
   defaultRoutineId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   activity?: Activity;
+  /** Routines the activity can belong to (active ones). */
+  routines: Routine[];
   defaultRoutineId?: string;
 }) {
   return (
@@ -64,6 +45,7 @@ export function ActivityDialog({
           <ActivityForm
             key={activity?.id ?? "new"}
             activity={activity}
+            routines={routines}
             defaultRoutineId={defaultRoutineId}
             onDone={() => onOpenChange(false)}
           />
@@ -75,36 +57,62 @@ export function ActivityDialog({
 
 function ActivityForm({
   activity,
+  routines,
   defaultRoutineId,
   onDone,
 }: {
   activity?: Activity;
+  routines: Routine[];
   defaultRoutineId?: string;
   onDone: () => void;
 }) {
-  const store = useDemoStore();
+  const actions = useActivityActions();
+  const mutation = activity ? actions.update : actions.create;
   const [name, setName] = useState(activity?.name ?? "");
   const [routineId, setRoutineId] = useState(
-    activity?.routineId ?? defaultRoutineId ?? store.routines[0]?.id ?? "",
+    activity?.routine_id ?? defaultRoutineId ?? routines[0]?.id ?? "",
   );
-  const [icon, setIcon] = useState(activity?.icon ?? "book-open");
+  const [icon, setIcon] = useState<string | null>(activity?.icon ?? "book-open");
   const [recurrence, setRecurrence] = useState<Recurrence>(
     activity?.recurrence ?? { type: "daily" },
   );
-  const [active, setActive] = useState(activity?.active ?? true);
+  const [active, setActive] = useState(activity?.is_active ?? true);
   const [error, setError] = useState<string>();
+  const serverFields = fieldErrors(mutation.error);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return setError("Give the activity a name.");
-    if (recurrence.type === "weekdays" && recurrence.days.length === 0) {
+    if (recurrence.type === "weekdays" && recurrence.weekdays.length === 0) {
       return setError("Pick at least one weekday.");
     }
-    const values = { name: name.trim(), routineId, icon, recurrence, active };
-    if (activity) store.updateActivity(activity.id, values);
-    else store.addActivity(values);
-    onDone();
+    if (!routineId) return setError("Create a routine first.");
+    setError(undefined);
+    const values = { name: name.trim(), icon, recurrence, is_active: active };
+    const onSuccess = () => {
+      toast.success(activity ? "Activity saved" : `Added “${values.name}”`);
+      onDone();
+    };
+    if (activity) {
+      actions.update.mutate(
+        {
+          id: activity.id,
+          ...values,
+          ...(routineId !== activity.routine_id ? { routine_id: routineId } : {}),
+        },
+        { onSuccess },
+      );
+    } else {
+      actions.create.mutate({ routine_id: routineId, ...values }, { onSuccess });
+    }
   };
+
+  const serverError =
+    mutation.error instanceof ApiError && mutation.error.code !== "validation_error"
+      ? mutation.error.message
+      : Object.keys(serverFields).length
+        ? "Some details are invalid. Please check them."
+        : undefined;
 
   return (
     <form onSubmit={submit} className="flex flex-col">
@@ -115,6 +123,7 @@ function ActivityForm({
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4 py-4">
+        <FormError>{serverError}</FormError>
         <label className="flex flex-col gap-1 text-label-lg text-on-surface">
           Activity name
           <input
@@ -124,8 +133,8 @@ function ActivityForm({
               setError(undefined);
             }}
             placeholder="e.g. Read 10 pages"
-            maxLength={100}
-            aria-invalid={error && !name.trim() ? true : undefined}
+            maxLength={200}
+            aria-invalid={(error && !name.trim()) || serverFields.name ? true : undefined}
             className={inputClass}
             autoFocus
           />
@@ -163,7 +172,7 @@ function ActivityForm({
               onChange={(e) => setRoutineId(e.target.value)}
               className={selectClass}
             >
-              {store.routines.map((r) => (
+              {routines.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
                 </option>
@@ -175,11 +184,14 @@ function ActivityForm({
             <select
               aria-label="Recurrence"
               value={recurrence.type}
-              onChange={(e) =>
+              onChange={(e) => {
+                const type = e.target.value as RecurrenceType;
                 setRecurrence(
-                  initialRecurrence(e.target.value as RecurrenceType, activity?.recurrence),
-                )
-              }
+                  activity?.recurrence.type === type
+                    ? activity.recurrence
+                    : defaultRecurrence(type),
+                );
+              }}
               className={selectClass}
             >
               {RECURRENCE_OPTIONS.map((o) => (
@@ -200,7 +212,7 @@ function ActivityForm({
             onChange={(e) => setActive(e.target.checked)}
             className="size-4 rounded-sm accent-primary"
           />
-          Active immediately
+          {activity ? "Active (unchecked = paused)" : "Active immediately"}
         </label>
 
         {error && (
@@ -215,8 +227,8 @@ function ActivityForm({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" size="lg">
-          Save activity
+        <Button type="submit" size="lg" disabled={mutation.isPending}>
+          {mutation.isPending ? "Saving…" : "Save activity"}
         </Button>
       </DialogFooter>
     </form>
@@ -231,23 +243,22 @@ function RecurrenceDetails({
   onChange: (r: Recurrence) => void;
 }) {
   const box = "rounded border border-hairline bg-surface-container-low p-3";
+  const hint = RECURRENCE_OPTIONS.find((o) => o.value === recurrence.type)?.hint;
   switch (recurrence.type) {
-    case "weekly_target":
+    case "times_per_week":
       return (
         <div className={cn(box, "flex items-center justify-between gap-3")}>
           <span className="flex flex-col">
             <span className="text-label-lg text-on-surface">Weekly target</span>
-            <span className="text-body-sm text-on-surface-variant">
-              Any days of the week count.
-            </span>
+            <span className="text-body-sm text-on-surface-variant">{hint}</span>
           </span>
           <select
             aria-label="Times per week"
-            value={recurrence.timesPerWeek}
-            onChange={(e) => onChange({ ...recurrence, timesPerWeek: Number(e.target.value) })}
+            value={recurrence.target_count}
+            onChange={(e) => onChange({ ...recurrence, target_count: Number(e.target.value) })}
             className={cn(selectClass, "w-auto")}
           >
-            {[1, 2, 3, 4, 5, 6].map((n) => (
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
               <option key={n} value={n}>
                 {n} {n === 1 ? "time" : "times"} / week
               </option>
@@ -261,88 +272,37 @@ function RecurrenceDetails({
           <legend className="sr-only">Weekdays</legend>
           <span className="text-label-lg text-on-surface">Repeat on</span>
           <div className="flex flex-wrap gap-1">
-            {WEEKDAYS.map((day, index) => {
-              const on = recurrence.days.includes(index);
+            {ISO_WEEKDAYS.map((day) => {
+              const on = recurrence.weekdays.includes(day.value);
               return (
                 <button
-                  key={day}
+                  key={day.value}
                   type="button"
                   aria-pressed={on}
-                  aria-label={day}
+                  aria-label={day.long}
                   onClick={() =>
                     onChange({
                       ...recurrence,
-                      days: on
-                        ? recurrence.days.filter((d) => d !== index)
-                        : [...recurrence.days, index].sort(),
+                      weekdays: on
+                        ? recurrence.weekdays.filter((d) => d !== day.value)
+                        : ([...recurrence.weekdays, day.value].sort() as IsoWeekday[]),
                     })
                   }
                   className={cn(
-                    "h-8 w-10 rounded border text-label-sm transition-colors",
+                    "h-8 w-11 rounded border text-label-sm transition-colors",
                     on
                       ? "border-primary bg-primary text-on-primary"
                       : "border-hairline bg-card text-on-surface-variant hover:text-on-surface",
                   )}
                 >
-                  {day.slice(0, 3)}
+                  {day.short}
                 </button>
               );
             })}
           </div>
         </fieldset>
       );
-    case "weekly":
-      return (
-        <label
-          className={cn(
-            box,
-            "flex items-center justify-between gap-3 text-label-lg text-on-surface",
-          )}
-        >
-          Day of the week
-          <select
-            aria-label="Day of the week"
-            value={recurrence.day}
-            onChange={(e) => onChange({ ...recurrence, day: Number(e.target.value) })}
-            className={cn(selectClass, "w-auto")}
-          >
-            {WEEKDAYS.map((day, index) => (
-              <option key={day} value={index}>
-                {day}
-              </option>
-            ))}
-          </select>
-        </label>
-      );
-    case "monthly":
-      return (
-        <label
-          className={cn(
-            box,
-            "flex items-center justify-between gap-3 text-label-lg text-on-surface",
-          )}
-        >
-          <span className="flex flex-col">
-            Day of the month
-            <span className="text-body-sm font-normal text-on-surface-variant">
-              Shorter months use their last day.
-            </span>
-          </span>
-          <select
-            aria-label="Day of the month"
-            value={recurrence.dayOfMonth}
-            onChange={(e) => onChange({ ...recurrence, dayOfMonth: Number(e.target.value) })}
-            className={cn(selectClass, "w-auto")}
-          >
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
-      );
     default:
-      return null;
+      return hint ? <p className="-mt-2 text-body-sm text-on-surface-variant">{hint}</p> : null;
   }
 }

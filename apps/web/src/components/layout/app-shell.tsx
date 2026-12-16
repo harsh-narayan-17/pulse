@@ -45,18 +45,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar pathname={pathname} user={user} />
       <MobileHeader pathname={pathname} user={user} />
       <main className="min-w-0 flex-1 pb-24 lg:pb-8">
-        {user ? (
-          children
-        ) : me.isError && !unauthenticated ? (
-          <div className="mx-auto max-w-md px-4 py-16 text-center text-body-md text-on-surface-variant">
+        {/* Always render the page so Next can prerender and validate it; pages
+            handle their own loading states. */}
+        {me.isError && !unauthenticated && (
+          <div
+            role="alert"
+            className="mx-auto mt-4 max-w-md rounded border border-hairline bg-card px-4 py-3 text-center text-body-sm text-on-surface-variant"
+          >
             Pulse couldn&apos;t load your account.{" "}
             <button className="text-primary underline" onClick={() => me.refetch()}>
               Try again
             </button>
           </div>
-        ) : (
-          <ShellSkeleton />
         )}
+        {children}
       </main>
       <BottomNav pathname={pathname} />
     </div>
@@ -211,22 +213,6 @@ function UserMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function ShellSkeleton() {
-  return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-6 lg:px-8 lg:py-8">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-3 w-24" />
-        <Skeleton className="h-8 w-64" />
-      </div>
-      <Skeleton className="h-24 w-full rounded-lg" />
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Skeleton className="h-64 rounded-lg" />
-        <Skeleton className="h-64 rounded-lg" />
-      </div>
-    </div>
   );
 }
 
