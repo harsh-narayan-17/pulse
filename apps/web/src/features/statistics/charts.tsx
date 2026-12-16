@@ -9,9 +9,13 @@ import { cn } from "@/lib/utils";
  * tooltip per mark and a visually hidden table for assistive tech.
  */
 
-interface Point {
+export interface Point {
+  /** Full label, used in tooltips and the screen-reader table. */
   label: string;
-  value: number;
+  /** Axis label. */
+  short: string;
+  /** null = nothing was expected, so there is no rate to show. */
+  value: number | null;
 }
 
 function SrTable({ caption, points, unit }: { caption: string; points: Point[]; unit: string }) {
@@ -28,7 +32,7 @@ function SrTable({ caption, points, unit }: { caption: string; points: Point[]; 
         {points.map((p) => (
           <tr key={p.label}>
             <th scope="row">{p.label}</th>
-            <td>{p.value}</td>
+            <td>{p.value ?? "No data"}</td>
           </tr>
         ))}
       </tbody>
@@ -91,14 +95,21 @@ export function BarTrend({
               <div
                 className={cn(
                   "relative w-full max-w-14 rounded-t-[4px] transition-opacity duration-[120ms]",
-                  partialLast && i === points.length - 1 ? "bg-heatmap-2" : "bg-primary",
+                  p.value === null
+                    ? "border border-dashed border-outline-variant bg-transparent"
+                    : partialLast && i === points.length - 1
+                      ? "bg-heatmap-2"
+                      : "bg-primary",
                   active !== null && active !== i && "opacity-50",
                 )}
-                style={{ height: `${Math.max(p.value, 2)}%` }}
+                style={{ height: p.value === null ? "2px" : `${Math.max(p.value, 2)}%` }}
               >
                 {active === i && (
                   <Tip className="bottom-full left-1/2 mb-1">
-                    {p.label} · {p.value}%{partialLast && i === points.length - 1 ? " so far" : ""}
+                    {p.label} ·{" "}
+                    {p.value === null
+                      ? "nothing scheduled"
+                      : `${p.value}%${partialLast && i === points.length - 1 ? " so far" : ""}`}
                   </Tip>
                 )}
               </div>
@@ -112,7 +123,7 @@ export function BarTrend({
             key={p.label}
             className="flex-1 text-center font-mono text-mono-sm text-on-surface-variant"
           >
-            {p.label.slice(0, 1)}
+            {p.short}
           </span>
         ))}
       </div>
@@ -124,14 +135,15 @@ export function BarTrend({
 /** Line with point markers; y from 0 to the max (rounded up). */
 export function LineTrend({ points, caption }: { points: Point[]; caption: string }) {
   const [active, setActive] = useState<number | null>(null);
-  const max = Math.max(1, ...points.map((p) => p.value));
+  const values = points.map((p) => p.value ?? 0);
+  const max = Math.max(1, ...values);
   const top = Math.ceil(max / 2) * 2;
   const W = 300;
   const H = 120;
   const PAD = 8;
   const x = (i: number) => PAD + (i * (W - PAD * 2)) / Math.max(1, points.length - 1);
   const y = (v: number) => H - PAD - (v / top) * (H - PAD * 2);
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`).join(" ");
+  const path = values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ");
 
   return (
     <figure className="flex flex-col gap-2">
@@ -190,7 +202,7 @@ export function LineTrend({ points, caption }: { points: Point[]; caption: strin
             )}
             style={{
               left: `${(x(i) / W) * 100}%`,
-              top: `${(y(p.value) / H) * 100}%`,
+              top: `${(y(values[i]!) / H) * 100}%`,
             }}
           />
         ))}
@@ -199,10 +211,10 @@ export function LineTrend({ points, caption }: { points: Point[]; caption: strin
             className="-translate-y-full"
             style={{
               left: `${(x(active) / W) * 100}%`,
-              top: `calc(${(y(points[active]!.value) / H) * 100}% - 8px)`,
+              top: `calc(${(y(values[active]!) / H) * 100}% - 8px)`,
             }}
           >
-            {points[active]!.label} · {points[active]!.value} done
+            {points[active]!.label} · {values[active]} done
           </Tip>
         )}
       </div>
@@ -210,9 +222,9 @@ export function LineTrend({ points, caption }: { points: Point[]; caption: strin
         {points.map((p) => (
           <span
             key={p.label}
-            className="w-6 text-center font-mono text-mono-sm text-on-surface-variant"
+            className="min-w-6 text-center font-mono text-mono-sm text-on-surface-variant"
           >
-            {p.label.slice(0, 1)}
+            {p.short}
           </span>
         ))}
       </div>
@@ -222,7 +234,6 @@ export function LineTrend({ points, caption }: { points: Point[]; caption: strin
 }
 
 const HEAT = ["bg-heatmap-0", "bg-heatmap-1", "bg-heatmap-2", "bg-heatmap-3", "bg-heatmap-4"];
-const HEAT_LABEL = ["None", "Few", "Some", "Most", "All"];
 
 /** Legend swatches, Less → More. */
 export function HeatmapLegend() {
@@ -240,20 +251,27 @@ export function HeatmapLegend() {
   );
 }
 
+export interface HeatDay {
+  /** Day of month, 1-based. */
+  day: number;
+  /** 0-4; null = nothing was expected that day. */
+  level: number | null;
+  completed: number;
+  expected: number;
+}
+
 /**
  * Month-to-date consistency: one cell per day of the month, labelled with the day
- * number. `levels[i]` is day i+1 (0–4); days after today have no data yet.
+ * number. Days with nothing scheduled are outlined, never shown as failures.
  */
 export function MonthHeatmap({
-  levels,
+  days,
   today,
-  daysInMonth,
   monthLabel,
 }: {
-  levels: number[];
+  days: HeatDay[];
   /** Day of month, 1-based. */
   today: number;
-  daysInMonth: number;
   monthLabel: string;
 }) {
   return (
@@ -261,13 +279,13 @@ export function MonthHeatmap({
       aria-label={`Routine completion by day, ${monthLabel}`}
       className="grid grid-cols-7 gap-2 sm:grid-cols-10"
     >
-      {Array.from({ length: daysInMonth }, (_, i) => {
-        const day = i + 1;
+      {days.map(({ day, level, completed, expected }) => {
         const future = day > today;
-        const level = future ? 0 : (levels[i] ?? 0);
         const label = future
           ? `${monthLabel} ${day}: upcoming`
-          : `${monthLabel} ${day}: ${HEAT_LABEL[level]} routine activities completed`;
+          : level === null
+            ? `${monthLabel} ${day}: nothing scheduled`
+            : `${monthLabel} ${day}: ${completed} of ${expected} routine activities completed`;
         return (
           <li
             key={day}
@@ -275,8 +293,14 @@ export function MonthHeatmap({
             aria-label={label}
             className={cn(
               "flex h-8 items-center justify-center rounded-sm font-mono text-mono-sm",
-              future ? "bg-surface-container text-on-surface-variant/60" : HEAT[level],
-              !future && (level >= 3 ? "text-on-primary dark:text-surface" : "text-on-surface"),
+              future
+                ? "bg-surface-container text-on-surface-variant/60"
+                : level === null
+                  ? "border border-dashed border-outline-variant text-on-surface-variant"
+                  : HEAT[level],
+              !future &&
+                level !== null &&
+                (level >= 3 ? "text-on-primary dark:text-surface" : "text-on-surface"),
               day === today && "ring-2 ring-primary ring-offset-2 ring-offset-card",
             )}
           >

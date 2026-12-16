@@ -157,3 +157,78 @@ export interface Today {
     tasks: { total: number; completed: number; backlog: number };
   };
 }
+
+export type StatsRange = "week" | "month";
+
+export interface DateWindow {
+  start: string;
+  end: string;
+}
+
+/** `rate` is completed / expected (0..1); null when nothing was expected. */
+export interface RateStat {
+  completed: number;
+  expected: number;
+  rate: number | null;
+}
+
+export interface StreakStat {
+  length: number;
+  start: string | null;
+  end: string | null;
+}
+
+/** `GET /statistics/summary` (every plan): this week so far. */
+export interface StatsSummary {
+  today: string;
+  window: DateWindow;
+  routine_completion: RateStat;
+  tasks_completed: number;
+}
+
+export interface ActivityStats {
+  id: string;
+  name: string;
+  icon: string | null;
+  recurrence: Recurrence;
+  is_active: boolean;
+  archived: boolean;
+  /** "day": daily / selected weekdays; "period": per week or month. */
+  measure: "day" | "period";
+  completion: RateStat;
+  current_streak: StreakStat;
+  longest_streak: StreakStat;
+  history: { date: string; state: "done" | "missed" | "pending" | null }[];
+  recent_periods: RateStat;
+  current_completed: number | null;
+  current_target: number | null;
+}
+
+/** `GET /statistics` (Premium). */
+export interface Statistics {
+  range: StatsRange;
+  today: string;
+  window: DateWindow;
+  previous_window: DateWindow;
+  routine_completion: RateStat;
+  previous_routine_completion: RateStat;
+  tasks_completed: number;
+  previous_tasks_completed: number;
+  current_streak: StreakStat;
+  longest_streak: StreakStat;
+  month: DateWindow;
+  heatmap: { date: string; level: number | null; completed: number; expected: number }[];
+  trend: {
+    window: DateWindow;
+    routine_completion: RateStat;
+    tasks_completed: number;
+    partial: boolean;
+  }[];
+  routines: {
+    id: string;
+    name: string;
+    archived: boolean;
+    completion: RateStat;
+    activities: ActivityStats[];
+  }[];
+}

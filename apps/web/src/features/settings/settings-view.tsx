@@ -12,6 +12,7 @@ import { ListSkeleton } from "@/components/pulse/states";
 import { Panel } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
+import { UpgradeDialog } from "@/components/pulse/upgrade-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,10 +25,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PLAN_SWITCH_AVAILABLE, useEntitlements, useSetPlan } from "@/features/routines/api";
 import { ApiError, fieldErrors } from "@/lib/api/client";
 import type { User } from "@/lib/api/types";
 import { useLogout, useMe, useResendVerification, useUpdateProfile } from "@/lib/auth/hooks";
-import { cn } from "@/lib/utils";
 
 export function SettingsView() {
   const { data: user } = useMe();
@@ -252,21 +253,78 @@ function AppearanceSection() {
 }
 
 function PlanSection() {
+  const entitlements = useEntitlements();
+  const setPlan = useSetPlan();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const data = entitlements.data;
+  const premium = data?.plan === "premium";
+
   return (
-    <Section title="Plan">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <span className="flex items-center gap-2 text-body-md text-on-surface">
-            Pulse Free <Pill round>Current plan</Pill>
-          </span>
-          <span className="text-body-sm text-on-surface-variant">
-            One routine with unlimited activities, and full task management.
-          </span>
-        </div>
-        <span className={cn("font-mono text-mono-sm text-on-surface-variant")}>
-          Premium · coming soon
-        </span>
-      </div>
+    <Section title="Plan" description="What your plan includes. Billing opens after launch.">
+      {!data ? (
+        <ListSkeleton rows={1} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-2 text-body-md text-on-surface">
+                {premium ? "Pulse Premium" : "Pulse Free"} <Pill round>Current plan</Pill>
+              </span>
+              <span className="text-body-sm text-on-surface-variant">
+                {premium
+                  ? "Unlimited routines, history, trends and statistics for every routine."
+                  : "One routine with unlimited activities, and full task management."}
+              </span>
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                {data.max_active_routines === null
+                  ? `${data.active_routines} active routines`
+                  : `${data.active_routines} of ${data.max_active_routines} active routine${
+                      data.max_active_routines === 1 ? "" : "s"
+                    }`}
+              </span>
+            </div>
+            {!premium && (
+              <Button variant="secondary" size="lg" onClick={() => setUpgradeOpen(true)}>
+                See Premium
+              </Button>
+            )}
+          </div>
+          {PLAN_SWITCH_AVAILABLE && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+              <span className="text-body-sm text-on-surface-variant">
+                Development only: switch plan without billing.
+              </span>
+              <SegmentedTabs
+                label="Plan (development)"
+                size="sm"
+                value={data.plan}
+                onChange={(plan) =>
+                  setPlan.mutate(plan, {
+                    onSuccess: () =>
+                      toast.success(`Switched to ${plan === "premium" ? "Premium" : "Free"}`),
+                    onError: () => toast.error("Couldn't switch plan."),
+                  })
+                }
+                options={[
+                  { value: "free", label: "Free" },
+                  { value: "premium", label: "Premium" },
+                ]}
+              />
+            </div>
+          )}
+        </>
+      )}
+      <UpgradeDialog
+        open={upgradeOpen}
+        onOpenChange={setUpgradeOpen}
+        title="Pulse Premium"
+        description="Premium adds multiple routines, routine-specific statistics and historical trends."
+        benefits={[
+          "Multiple routines",
+          "Completion history and streaks",
+          "Weekly and monthly trends",
+        ]}
+      />
     </Section>
   );
 }

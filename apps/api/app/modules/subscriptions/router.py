@@ -1,9 +1,14 @@
+import uuid
+
 from fastapi import APIRouter
 
 from app.common.dependencies import DbSession
-from app.common.schemas import APIModel, ErrorResponse
+from app.common.schemas import APIInput, APIModel, ErrorResponse
+from app.core.config import get_settings
+from app.core.exceptions import NotFoundError
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.routines.service import active_routine_count
+from app.modules.subscriptions import service
 from app.modules.subscriptions.entitlements import entitlements_for
 from app.modules.subscriptions.models import SubscriptionPlan
 
@@ -24,11 +29,9 @@ class EntitlementsOut(APIModel):
     historical_analytics: bool
 
 
-@router.get("/entitlements")
-def get_entitlements(user: CurrentUser, db: DbSession) -> EntitlementsOut:
-    """What the user's plan allows. The frontend gates UI on this, never on plan names."""
-    ent = entitlements_for(db, user.id)
-    active = active_routine_count(db, user.id)
+def _entitlements(db: DbSession, user_id: uuid.UUID) -> EntitlementsOut:
+    ent = entitlements_for(db, user_id)
+    active = active_routine_count(db, user_id)
     return EntitlementsOut(
         plan=ent.plan,
         max_active_routines=ent.max_active_routines,
@@ -38,3 +41,26 @@ def get_entitlements(user: CurrentUser, db: DbSession) -> EntitlementsOut:
         routine_statistics=ent.routine_statistics,
         historical_analytics=ent.historical_analytics,
     )
+
+
+@router.get("/entitlements")
+def get_entitlements(user: CurrentUser, db: DbSession) -> EntitlementsOut:
+    """What the user's plan allows. The frontend gates UI on this, never on plan names."""
+    return _entitlements(db, user.id)
+
+
+class PlanIn(APIInput):
+    plan: SubscriptionPlan
+
+
+@router.put(
+    "/plan",
+    responses={404: {"model": ErrorResponse, "description": "Not available in production"}},
+)
+def set_plan(body: PlanIn, user: CurrentUser, db: DbSession) -> EntitlementsOut:
+    """Development only: switch between Free and Premium without billing. Returns 404
+    in production, where plans will change through the payment provider."""
+    if get_settings().environment == "production":
+        raise NotFoundError()
+    service.set_plan(db, user.id, body.plan)
+    return _entitlements(db, user.id)

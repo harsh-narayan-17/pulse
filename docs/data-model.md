@@ -123,6 +123,22 @@ Placement is computed on every read by `app/modules/tasks/placement.py` from the
 
 Completing, reopening and creating still use the routine and task endpoints. The web app updates the Today cache optimistically and then refetches `GET /today`.
 
+### Statistics and plans (Phase 8)
+
+Statistics are calculated by `app/modules/statistics/` from recorded periods and live completions, never from current checkbox state. The arithmetic is pure (`calc.py`) and unit-tested.
+
+- **Each expected period counts once, on its "attributed day".**
+  - A single-day period (daily, selected weekdays) counts on its scheduled date.
+  - A multi-day period (N times a week, weekly, monthly) counts on the day its target was reached, or on its last day if it was missed. Rest days of a flexible goal are never failures.
+- **Open periods.** Today's open items count as "not done yet". An open weekly or monthly goal isn't counted until it is met or ends.
+- **No data.** A rate with nothing expected is `null` (shown as "—" or "not enough history"), never 0%.
+- **Day streaks** count consecutive scheduled days on which every daily or selected-weekday activity was done. Days with nothing scheduled are skipped. An open today doesn't break the streak. Flexible, weekly and monthly goals are measured per period ("2/4 weeks hit").
+- **Archived and paused activities** stay in reports while they have history in the selected window, marked as such.
+- **Plans:**
+  - `GET /statistics/summary` works on every plan: the current week so far.
+  - `GET /statistics?range=week|month` is Premium. Routes declare the feature they need with `require_feature(...)` from the entitlement service, and a Free user gets `403 premium_required`.
+- **Changing plan.** Billing isn't integrated. `PUT /users/me/plan` switches plan in development and test, and returns 404 in production. Downgrading keeps existing routines but blocks new ones until the user is under the limit.
+
 ### Subscriptions
 
 - A user with no current subscription is on the **free** plan.

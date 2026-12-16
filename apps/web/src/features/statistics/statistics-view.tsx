@@ -1,108 +1,48 @@
 "use client";
 
-import { CalendarDays, CalendarRange, Lock } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { BarChart3, CalendarDays, CalendarRange, Lock } from "lucide-react";
+import { Fragment, useState } from "react";
 
 import { PageContainer } from "@/components/layout/app-shell";
 import { ActivityIcon } from "@/components/pulse/activity-icon";
 import { PageHeader } from "@/components/pulse/page-header";
 import { Panel, SectionHeading } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
-import { SampleDataNote } from "@/components/pulse/sample-note";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
+import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { UpgradeDialog } from "@/components/pulse/upgrade-dialog";
-import {
-  MOCK_ACTIVITIES,
-  MOCK_ACTIVITY_STATS,
-  MOCK_MONTH_LEVELS,
-  MOCK_ROUTINE_TREND,
-  MOCK_ROUTINES,
-  MOCK_TASK_TREND,
-} from "@/features/demo/mock-data";
-import { describeRecurrence } from "@/features/demo/types";
-import { useMe } from "@/lib/auth/hooks";
-import { addDays } from "@/lib/dates";
+import { Button } from "@/components/ui/button";
+import { useEntitlements } from "@/features/routines/api";
+import type { ActivityStats, RateStat, Statistics, StatsRange, StreakStat } from "@/lib/api/types";
+import { formatDateOnly } from "@/lib/dates";
+import { describeRecurrence } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
-import { BarTrend, HeatmapLegend, LineTrend, MonthHeatmap } from "./charts";
+import { useStatistics, useStatsSummary } from "./api";
+import { BarTrend, HeatmapLegend, LineTrend, MonthHeatmap, type Point } from "./charts";
 
-type Range = "weekly" | "monthly";
+const UPGRADE_BENEFITS = [
+  "Completion history and streaks",
+  "Weekly and monthly trends",
+  "Statistics for every routine and activity",
+  "Multiple routines",
+];
 
-const MONTHLY_ROUTINE = [72, 81, 78, 84];
-const MONTHLY_TASKS = [18, 22, 15, 24];
-
-/** Parts of "today" in the user's timezone. */
-function zonedParts(date: Date, timeZone?: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone,
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  const year = Number(get("year"));
-  const monthName = get("month");
-  const day = Number(get("day"));
-  const monthIndex = new Date(`${monthName} 1, ${year}`).getMonth();
-  return {
-    year,
-    monthName,
-    day,
-    daysInMonth: new Date(year, monthIndex + 1, 0).getDate(),
-  };
+/** 0.625 -> "63%"; null -> "—" (nothing expected yet). */
+function percent(rate: number | null): string {
+  return rate === null ? "—" : `${Math.round(rate * 100)}%`;
 }
 
+function days(n: number): string {
+  return `${n} ${n === 1 ? "day" : "days"}`;
+}
+
+const shortDate = (iso: string) => formatDateOnly(iso, { month: "short", day: "numeric" });
+
 export function StatisticsView() {
-  const [range, setRange] = useState<Range>("weekly");
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const store = { routines: MOCK_ROUTINES, activities: MOCK_ACTIVITIES };
-  const { data: user } = useMe();
-  const now = useMemo(() => new Date(), []);
-  const today = zonedParts(now, user?.timezone);
-  const weekly = range === "weekly";
-
-  // Weekly view: the last 7 days ending today (today still in progress).
-  const weekday = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    timeZone: user?.timezone,
-  });
-  const lastSeven = Array.from({ length: 7 }, (_, i) => weekday.format(addDays(now, i - 6)));
-  const routineTrend = weekly
-    ? MOCK_ROUTINE_TREND.map((p, i) => ({
-        label: lastSeven[i]!,
-        value: p.value,
-      }))
-    : MONTHLY_ROUTINE.map((value, i) => ({ label: `Wk ${i + 1}`, value }));
-  const taskTrend = weekly
-    ? MOCK_TASK_TREND.map((p, i) => ({ label: lastSeven[i]!, value: p.value }))
-    : MONTHLY_TASKS.map((value, i) => ({ label: `Wk ${i + 1}`, value }));
-  const tasksTotal = taskTrend.reduce((sum, p) => sum + p.value, 0);
-
-  const metrics = [
-    {
-      label: "Routine completion",
-      value: weekly ? "84%" : "79%",
-      note: weekly ? "+6% vs last week" : "+4% vs last month",
-      positive: true,
-    },
-    { label: "Current streak", value: "9 days", note: "Since Dec 7" },
-    { label: "Longest streak", value: "21 days", note: "Oct – Nov 2026" },
-    {
-      label: "Tasks completed",
-      value: String(tasksTotal),
-      note: weekly ? "Last 7 days" : "This month",
-    },
-  ];
-
-  const statsByRoutine = store.routines.map((routine) => ({
-    routine,
-    rows: MOCK_ACTIVITY_STATS.flatMap((stat) => {
-      const activity = store.activities.find(
-        (a) => a.id === stat.activityId && a.routineId === routine.id,
-      );
-      return activity ? [{ stat, activity }] : [];
-    }),
-  }));
+  const entitlements = useEntitlements();
+  const [range, setRange] = useState<StatsRange>("week");
+  const premium = entitlements.data?.historical_analytics ?? false;
 
   return (
     <PageContainer>
@@ -110,59 +50,230 @@ export function StatisticsView() {
         title="Statistics"
         description="Personal consistency and completion history."
         actions={
-          <SegmentedTabs
-            label="Statistics range"
-            value={range}
-            onChange={setRange}
-            options={[
-              {
-                value: "weekly",
-                label: "Weekly",
-                icon: <CalendarDays className="size-4" aria-hidden />,
-              },
-              {
-                value: "monthly",
-                label: "Monthly",
-                icon: <CalendarRange className="size-4" aria-hidden />,
-              },
-            ]}
-          />
+          premium && (
+            <SegmentedTabs
+              label="Statistics range"
+              value={range}
+              onChange={setRange}
+              options={[
+                {
+                  value: "week",
+                  label: "Weekly",
+                  icon: <CalendarDays className="size-4" aria-hidden />,
+                },
+                {
+                  value: "month",
+                  label: "Monthly",
+                  icon: <CalendarRange className="size-4" aria-hidden />,
+                },
+              ]}
+            />
+          )
         }
       />
+      {entitlements.isPending ? (
+        <ListSkeleton rows={4} />
+      ) : entitlements.isError ? (
+        <ErrorState onRetry={() => entitlements.refetch()} />
+      ) : premium ? (
+        <PremiumStatistics range={range} />
+      ) : (
+        <FreeStatistics />
+      )}
+    </PageContainer>
+  );
+}
 
-      <SampleDataNote>
-        Sample data. Real statistics are calculated from your completion history once tracking is
-        live.
-      </SampleDataNote>
+function Metric({
+  label,
+  value,
+  note,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  note: string;
+  tone?: "default" | "positive";
+}) {
+  return (
+    <Panel className="flex flex-col gap-1 p-4">
+      <span className="text-label-sm text-on-surface-variant">{label}</span>
+      <span className="text-headline-lg text-on-surface tabular-nums">{value}</span>
+      <span
+        className={cn(
+          "font-mono text-mono-sm",
+          tone === "positive" ? "text-primary" : "text-on-surface-variant",
+        )}
+      >
+        {note}
+      </span>
+    </Panel>
+  );
+}
 
+// --- Free ---------------------------------------------------------------------------
+
+function FreeStatistics() {
+  const summary = useStatsSummary();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const data = summary.data;
+
+  return (
+    <>
+      {summary.isPending ? (
+        <ListSkeleton rows={2} />
+      ) : summary.isError || !data ? (
+        <ErrorState onRetry={() => summary.refetch()} />
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <Metric
+            label="Routine completion"
+            value={percent(data.routine_completion.rate)}
+            note={
+              data.routine_completion.expected
+                ? `${data.routine_completion.completed} of ${data.routine_completion.expected} this week`
+                : "Nothing due yet this week"
+            }
+          />
+          <Metric
+            label="Tasks completed"
+            value={String(data.tasks_completed)}
+            note={`This week, since ${shortDate(data.window.start)}`}
+          />
+        </div>
+      )}
+
+      <Panel
+        role="region"
+        aria-label="Premium statistics"
+        className="flex flex-col items-center gap-3 px-6 py-10 text-center"
+      >
+        <span className="flex size-10 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
+          <Lock className="size-5" aria-hidden />
+        </span>
+        <h2 className="text-title-sm text-on-surface">History and trends are part of Premium</h2>
+        <p className="max-w-md text-body-sm text-on-surface-variant">
+          See your month at a glance, weekly and monthly trends, streaks, and how each routine and
+          activity is going, calculated from every day you&apos;ve tracked.
+        </p>
+        <Button size="lg" onClick={() => setUpgradeOpen(true)}>
+          See Premium
+        </Button>
+      </Panel>
+
+      <UpgradeDialog
+        open={upgradeOpen}
+        onOpenChange={setUpgradeOpen}
+        title="Unlock your history"
+        description="Premium adds routine-specific statistics and historical trends, calculated from every day you've tracked."
+        benefits={UPGRADE_BENEFITS}
+      />
+    </>
+  );
+}
+
+// --- Premium ------------------------------------------------------------------------
+
+function changeNote(
+  current: RateStat,
+  previous: RateStat,
+  period: string,
+): {
+  note: string;
+  positive: boolean;
+} {
+  if (current.rate === null) return { note: "Not enough history yet", positive: false };
+  if (previous.rate === null) return { note: `No data for the ${period} before`, positive: false };
+  const delta = Math.round((current.rate - previous.rate) * 100);
+  return {
+    note: `${delta >= 0 ? "+" : ""}${delta}% vs the ${period} before`,
+    positive: delta >= 0,
+  };
+}
+
+function streakNote(streak: StreakStat, empty: string): string {
+  if (!streak.length || !streak.start || !streak.end) return empty;
+  return streak.start === streak.end
+    ? shortDate(streak.start)
+    : `${shortDate(streak.start)} – ${shortDate(streak.end)}`;
+}
+
+function PremiumStatistics({ range }: { range: StatsRange }) {
+  const stats = useStatistics(range);
+  if (stats.isPending) return <ListSkeleton rows={5} />;
+  if (stats.isError || !stats.data) return <ErrorState onRetry={() => stats.refetch()} />;
+  return <PremiumContent data={stats.data} />;
+}
+
+function PremiumContent({ data }: { data: Statistics }) {
+  const weekly = data.range === "week";
+  const period = weekly ? "7 days" : "4 weeks";
+  const change = changeNote(data.routine_completion, data.previous_routine_completion, period);
+
+  const trendLabel = (w: { start: string; end: string }) =>
+    weekly
+      ? formatDateOnly(w.start, { weekday: "short", month: "short", day: "numeric" })
+      : `${shortDate(w.start)} – ${shortDate(w.end)}`;
+  const routinePoints: Point[] = data.trend.map((p) => ({
+    label: trendLabel(p.window),
+    short: weekly
+      ? formatDateOnly(p.window.start, { weekday: "narrow" })
+      : shortDate(p.window.start),
+    value: p.routine_completion.rate === null ? null : Math.round(p.routine_completion.rate * 100),
+  }));
+  const taskPoints: Point[] = data.trend.map((p, i) => ({
+    label: trendLabel(p.window),
+    short: routinePoints[i]!.short,
+    value: p.tasks_completed,
+  }));
+  const todayDay = Number(data.today.slice(8, 10));
+  const monthLabel = formatDateOnly(data.month.start, { month: "long" });
+
+  return (
+    <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metrics.map((m) => (
-          <Panel key={m.label} className="flex flex-col gap-1 p-4">
-            <span className="text-label-sm text-on-surface-variant">{m.label}</span>
-            <span className="text-headline-lg text-on-surface tabular-nums">{m.value}</span>
-            <span
-              className={cn(
-                "font-mono text-mono-sm",
-                m.positive ? "text-primary" : "text-on-surface-variant",
-              )}
-            >
-              {m.note}
-            </span>
-          </Panel>
-        ))}
+        <Metric
+          label="Routine completion"
+          value={percent(data.routine_completion.rate)}
+          note={change.note}
+          tone={change.positive ? "positive" : "default"}
+        />
+        <Metric
+          label="Current streak"
+          value={days(data.current_streak.length)}
+          note={
+            data.current_streak.start
+              ? `Since ${shortDate(data.current_streak.start)}`
+              : "Complete a full day to start one"
+          }
+        />
+        <Metric
+          label="Longest streak"
+          value={days(data.longest_streak.length)}
+          note={streakNote(data.longest_streak, "Nothing yet")}
+        />
+        <Metric
+          label="Tasks completed"
+          value={String(data.tasks_completed)}
+          note={`Last ${period} · ${data.previous_tasks_completed} before`}
+        />
       </div>
 
       <Panel className="flex flex-col gap-4 p-4 lg:p-6">
         <SectionHeading
           level="title"
-          title="Monthly habit consistency"
+          title={`${monthLabel} consistency`}
           action={<HeatmapLegend />}
         />
         <MonthHeatmap
-          levels={MOCK_MONTH_LEVELS}
-          today={today.day}
-          daysInMonth={today.daysInMonth}
-          monthLabel={today.monthName}
+          monthLabel={monthLabel}
+          today={todayDay}
+          days={data.heatmap.map((h) => ({
+            day: Number(h.date.slice(8, 10)),
+            level: h.level,
+            completed: h.completed,
+            expected: h.expected,
+          }))}
         />
       </Panel>
 
@@ -174,8 +285,8 @@ export function StatisticsView() {
             action={<ChartHint>{weekly ? "Last 7 days" : "Last 4 weeks"}</ChartHint>}
           />
           <BarTrend
-            key={range}
-            points={routineTrend}
+            key={data.range}
+            points={routinePoints}
             partialLast
             caption="Routine completion by period"
           />
@@ -186,35 +297,41 @@ export function StatisticsView() {
             title="Tasks completed"
             action={
               <ChartHint>
-                {tasksTotal} {weekly ? "in 7 days" : "this month"}
+                {data.tasks_completed} in {period}
               </ChartHint>
             }
           />
-          <LineTrend key={range} points={taskTrend} caption="Tasks completed by period" />
+          <LineTrend key={data.range} points={taskPoints} caption="Tasks completed by period" />
         </Panel>
       </div>
 
-      <section aria-labelledby="analytics-heading" className="flex flex-col gap-3">
-        <SectionHeading
-          id="analytics-heading"
-          title="Routine & activity analytics"
-          badge={
-            <Pill tone="accent" mono>
-              Premium
-            </Pill>
-          }
-          action={
-            <button
-              type="button"
-              onClick={() => setUpgradeOpen(true)}
-              className="inline-flex items-center gap-1 text-label-sm text-primary hover:underline"
-            >
-              <Lock className="size-3.5" aria-hidden /> Upgrade to unlock full history
-            </button>
-          }
+      <RoutineAnalytics data={data} />
+    </>
+  );
+}
+
+function RoutineAnalytics({ data }: { data: Statistics }) {
+  return (
+    <section aria-labelledby="analytics-heading" className="flex flex-col gap-3">
+      <SectionHeading
+        id="analytics-heading"
+        title="Routine & activity analytics"
+        badge={
+          <Pill tone="accent" mono>
+            Premium
+          </Pill>
+        }
+        hint={data.range === "week" ? "Last 7 days" : "Last 4 weeks"}
+      />
+      {data.routines.length === 0 ? (
+        <EmptyState
+          icon={<BarChart3 />}
+          title="No routine history yet"
+          description="Statistics appear here once you've tracked a few days."
         />
+      ) : (
         <Panel className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left">
+          <table className="w-full min-w-[600px] text-left">
             <thead className="sr-only">
               <tr>
                 <th scope="col">Activity</th>
@@ -224,7 +341,7 @@ export function StatisticsView() {
               </tr>
             </thead>
             <tbody>
-              {statsByRoutine.map(({ routine, rows }) => (
+              {data.routines.map((routine) => (
                 <Fragment key={routine.id}>
                   <tr className="border-b border-hairline bg-surface-container-low">
                     <th
@@ -232,67 +349,72 @@ export function StatisticsView() {
                       colSpan={3}
                       className="px-4 py-2 text-title-sm text-on-surface"
                     >
-                      {routine.name}
+                      <span className="flex items-center gap-2">
+                        {routine.name}
+                        {routine.archived && <Pill>Archived</Pill>}
+                      </span>
                     </th>
                     <td className="px-4 py-2 text-right font-mono text-mono-sm text-primary">
-                      {Math.round(
-                        rows.reduce((s, r) => s + r.stat.completion, 0) / Math.max(1, rows.length),
-                      )}
-                      % routine completion
+                      {routine.completion.rate === null
+                        ? "No data yet"
+                        : `${percent(routine.completion.rate)} routine completion`}
                     </td>
                   </tr>
-                  {rows.map(({ stat, activity }) => {
-                    const target =
-                      activity.recurrence.type === "weekly_target" ? activity.recurrence : null;
-                    return (
-                      <tr key={stat.activityId} className="border-b border-hairline last:border-0">
-                        <th scope="row" className="px-4 py-3 font-normal">
-                          <span className="flex items-center gap-3">
-                            <ActivityIcon
-                              name={activity.icon}
-                              className="size-[18px] shrink-0 text-on-surface-variant"
-                            />
-                            <span className="text-body-md text-on-surface">
-                              {activity.name} ·{" "}
-                              {target
-                                ? `${target.timesPerWeek}x/week`
-                                : describeRecurrence(activity.recurrence)}
-                            </span>
-                          </span>
-                        </th>
-                        <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">
-                          {stat.completion}%
-                        </td>
-                        <td className="px-4 py-3 font-mono text-mono-sm text-on-surface-variant">
-                          {target ? "3/4 wks hit" : `${stat.streak}d streak`}
-                        </td>
-                        <td className="px-4 py-3">
-                          {target ? (
-                            <span className="block text-right font-mono text-mono-sm text-on-surface-variant">
-                              {activity.weekCompleted ?? 0}/{target.timesPerWeek} this week
-                            </span>
-                          ) : (
-                            <HistoryDots history={stat.history} />
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {routine.activities.map((activity) => (
+                    <ActivityRow key={activity.id} activity={activity} />
+                  ))}
                 </Fragment>
               ))}
             </tbody>
           </table>
         </Panel>
-      </section>
+      )}
+    </section>
+  );
+}
 
-      <UpgradeDialog
-        open={upgradeOpen}
-        onOpenChange={setUpgradeOpen}
-        title="Unlock routine analytics"
-        description="Premium adds routine-specific statistics and historical trends, calculated from every day you've tracked."
-        benefits={["Activity completion history", "Weekly and monthly trends", "Multiple routines"]}
-      />
-    </PageContainer>
+function ActivityRow({ activity }: { activity: ActivityStats }) {
+  const unit = activity.recurrence.type === "monthly" ? "month" : "week";
+  const recent = activity.recent_periods;
+  return (
+    <tr className="border-b border-hairline last:border-0">
+      <th scope="row" className="px-4 py-3 font-normal">
+        <span className="flex items-center gap-3">
+          <ActivityIcon
+            name={activity.icon}
+            className="size-[18px] shrink-0 text-on-surface-variant"
+          />
+          <span className="text-body-md text-on-surface">
+            {activity.name} · {describeRecurrence(activity.recurrence)}
+          </span>
+          {activity.archived ? <Pill>Archived</Pill> : !activity.is_active && <Pill>Paused</Pill>}
+        </span>
+      </th>
+      <td
+        className="px-4 py-3 font-mono text-mono-sm text-on-surface"
+        title={`${activity.completion.completed} of ${activity.completion.expected}`}
+      >
+        {percent(activity.completion.rate)}
+      </td>
+      <td className="px-4 py-3 font-mono text-mono-sm text-on-surface-variant">
+        {activity.measure === "day"
+          ? `${activity.current_streak.length}d streak`
+          : recent.expected
+            ? `${recent.completed}/${recent.expected} ${unit}s hit`
+            : `No full ${unit}s yet`}
+      </td>
+      <td className="px-4 py-3">
+        {activity.measure === "day" ? (
+          <HistoryDots history={activity.history} />
+        ) : (
+          <span className="block text-right font-mono text-mono-sm text-on-surface-variant">
+            {activity.current_target === null
+              ? "Not scheduled"
+              : `${activity.current_completed}/${activity.current_target} this ${unit}`}
+          </span>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -300,25 +422,33 @@ function ChartHint({ children }: { children: React.ReactNode }) {
   return <span className="font-mono text-mono-sm text-on-surface-variant">{children}</span>;
 }
 
+const DOT_LABEL = {
+  done: "Done",
+  missed: "Missed",
+  pending: "Today, not done yet",
+} as const;
+
 /** Last 7 days, oldest first. Unscheduled days are hollow and dashed, never "missed". */
-function HistoryDots({ history }: { history: (boolean | null)[] }) {
+function HistoryDots({ history }: { history: ActivityStats["history"] }) {
   return (
     <span className="flex items-center justify-end gap-1.5">
-      {history.map((day, i) => {
-        const label = day === null ? "Not scheduled" : day ? "Done" : "Missed";
+      {history.map(({ date, state }) => {
+        const label = `${shortDate(date)}: ${state ? DOT_LABEL[state] : "Not scheduled"}`;
         return (
           <span
-            key={i}
+            key={date}
             role="img"
             aria-label={label}
             title={label}
             className={cn(
               "size-2.5 rounded-full",
-              day === null
+              state === null
                 ? "border border-dashed border-outline-variant"
-                : day
+                : state === "done"
                   ? "bg-primary"
-                  : "border-2 border-outline-variant",
+                  : state === "pending"
+                    ? "border-2 border-primary/50"
+                    : "border-2 border-outline-variant",
             )}
           />
         );

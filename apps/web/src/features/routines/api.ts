@@ -130,3 +130,23 @@ function sortByIds<T extends { id: string }>(items: T[], ids: string[]): T[] {
   const rank = new Map(ids.map((id, index) => [id, index]));
   return [...items].sort((a, b) => (rank.get(a.id) ?? ids.length) - (rank.get(b.id) ?? ids.length));
 }
+
+/**
+ * Development only: switch plan without billing (`PUT /users/me/plan`, 404 in
+ * production). Everything plan-dependent is refetched.
+ */
+export function useSetPlan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (plan: Entitlements["plan"]) => api.put<Entitlements>("/users/me/plan", { plan }),
+    onSuccess: (entitlements) => {
+      queryClient.setQueryData(entitlementsKey, entitlements);
+      return queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== "users",
+      });
+    },
+  });
+}
+
+/** Whether the development plan switch is offered (never in production builds). */
+export const PLAN_SWITCH_AVAILABLE = process.env.NODE_ENV !== "production";
