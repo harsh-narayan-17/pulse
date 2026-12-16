@@ -41,11 +41,35 @@ export interface ActivityInput {
   routine_id?: string;
 }
 
-/** Every routine/activity change refreshes routines and the plan usage numbers. */
-function useRoutineMutation<TVars, TResult = unknown>(fn: (vars: TVars) => Promise<TResult>) {
+type RoutineListCache = [readonly unknown[], Page<Routine> | undefined][];
+
+const isRoutineList = {
+  predicate: (q: { queryKey: readonly unknown[] }) =>
+    q.queryKey[0] === "routines" && typeof q.queryKey[1] === "object",
+};
+
+/** Every routine/activity change refreshes routines and the plan usage numbers.
+ *  `optimistic` rewrites the cached lists right away (used by reordering, so a second
+ *  "Move up" starts from the new order rather than a stale one). */
+function useRoutineMutation<TVars, TResult = unknown>(
+  fn: (vars: TVars) => Promise<TResult>,
+  optimistic?: (routines: Routine[], vars: TVars) => Routine[],
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    onMutate: async (vars: TVars): Promise<{ previous?: RoutineListCache }> => {
+      if (!optimistic) return {};
+      await queryClient.cancelQueries(isRoutineList);
+      const previous = queryClient.getQueriesData<Page<Routine>>(isRoutineList);
+      for (const [key, page] of previous) {
+        if (page) queryClient.setQueryData(key, { ...page, items: optimistic(page.items, vars) });
+      }
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      for (const [key, page] of context?.previous ?? []) queryClient.setQueryData(key, page);
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: routineKeys.all }),
@@ -65,7 +89,10 @@ export function useRoutineActions() {
     archive: useRoutineMutation((id: string) => api.post<Routine>(`/routines/${id}/archive`)),
     restore: useRoutineMutation((id: string) => api.post<Routine>(`/routines/${id}/restore`)),
     remove: useRoutineMutation((id: string) => api.delete<void>(`/routines/${id}`)),
-    reorder: useRoutineMutation((ids: string[]) => api.put<Routine[]>("/routines/order", { ids })),
+    reorder: useRoutineMutation(
+      (ids: string[]) => api.put<Routine[]>("/routines/order", { ids }),
+      (routines, ids) => sortByIds(routines, ids),
+    ),
   };
 }
 
@@ -80,8 +107,19 @@ export function useActivityActions() {
     archive: useRoutineMutation((id: string) => api.post<Activity>(`/activities/${id}/archive`)),
     restore: useRoutineMutation((id: string) => api.post<Activity>(`/activities/${id}/restore`)),
     remove: useRoutineMutation((id: string) => api.delete<void>(`/activities/${id}`)),
-    reorder: useRoutineMutation(({ routineId, ids }: { routineId: string; ids: string[] }) =>
-      api.put<Activity[]>(`/routines/${routineId}/activities/order`, { ids }),
+    reorder: useRoutineMutation(
+      ({ routineId, ids }: { routineId: string; ids: string[] }) =>
+        api.put<Activity[]>(`/routines/${routineId}/activities/order`, { ids }),
+      (routines, { routineId, ids }) =>
+        routines.map((r) =>
+          r.id === routineId ? { ...r, activities: sortByIds(r.activities, ids) } : r,
+        ),
     ),
   };
+}
+
+/** Items listed in `ids` take that order; the rest (e.g. archived) keep theirs, after. */
+function sortByIds<T extends { id: string }>(items: T[], ids: string[]): T[] {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  return [...items].sort((a, b) => (rank.get(a.id) ?? ids.length) - (rank.get(b.id) ?? ids.length));
 }

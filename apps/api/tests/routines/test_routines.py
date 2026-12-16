@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.modules.routine_activities.models import RoutineActivity
 from tests.auth.helpers import error_code
-from tests.factories import make_occurrence
 from tests.routines.helpers import (
+    ACTIVITIES,
     ROUTINES,
     create_activity,
     create_routine,
@@ -137,11 +137,14 @@ def test_delete_untracked_routine_removes_it_and_its_activities(
     assert db.query(RoutineActivity).count() == 0
 
 
-def test_routine_with_history_can_only_be_archived(client: TestClient, db: Session) -> None:
+def test_routine_with_history_can_only_be_archived(client: TestClient) -> None:
     signed_in(client)
     routine = create_routine(client)
     activity = create_activity(client, routine["id"])
-    make_occurrence(db, db.get_one(RoutineActivity, activity["id"]))
+    completed = client.post(f"{ACTIVITIES}/{activity['id']}/complete")
+    assert completed.status_code == 200
+    # Undoing doesn't erase history: the completion row is kept, marked undone.
+    assert client.post(f"{ACTIVITIES}/{activity['id']}/reopen").status_code == 200
 
     response = client.delete(f"{ROUTINES}/{routine['id']}")
     assert response.status_code == 409

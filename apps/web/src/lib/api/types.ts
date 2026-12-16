@@ -62,3 +62,35 @@ export interface Entitlements {
   routine_statistics: boolean;
   historical_analytics: boolean;
 }
+
+export type OccurrenceStatus = "pending" | "completed" | "missed";
+
+/** One period of an activity (a day, week or month) and its progress. */
+export interface Occurrence {
+  occurrence_id: string;
+  activity_id: string;
+  /** The date this state describes (today, or a corrected past day). */
+  date: string;
+  period_start: string;
+  period_end: string;
+  scheduled_date: string | null;
+  target_count: number;
+  completed_count: number;
+  completed_on_date: boolean;
+  completion_dates: string[];
+  status: OccurrenceStatus;
+}
+
+export interface AgendaItem {
+  activity: Activity;
+  occurrence: Occurrence;
+}
+
+export interface Agenda {
+  date: string;
+  today: string;
+  week_start: string;
+  week_end: string;
+  routines: { id: string; name: string; description: string | null; items: AgendaItem[] }[];
+  summary: { total: number; completed: number };
+}

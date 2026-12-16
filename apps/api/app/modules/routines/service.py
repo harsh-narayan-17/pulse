@@ -6,14 +6,14 @@ Plan limits come from the entitlement service; nothing here checks plan names.
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import Select, exists, func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.common.ownership import get_owned_or_404
 from app.common.time import utcnow
 from app.core.exceptions import AppError, ConflictError
 from app.modules.routine_activities.models import RoutineActivity
-from app.modules.routine_execution.models import RoutineOccurrence
+from app.modules.routine_execution import service as execution
 from app.modules.routines.models import Routine
 from app.modules.routines.schemas import RoutineCreateIn, RoutineUpdateIn
 from app.modules.subscriptions.entitlements import PlanLimitError, entitlements_for
@@ -126,10 +126,23 @@ def update_routine(
     return routine
 
 
+def _activities_for_update(db: Session, routine_id: uuid.UUID) -> list[RoutineActivity]:
+    return list(
+        db.scalars(
+            select(RoutineActivity)
+            .where(RoutineActivity.routine_id == routine_id, RoutineActivity.archived_at.is_(None))
+            .order_by(RoutineActivity.id)
+            .with_for_update()
+        )
+    )
+
+
 def archive_routine(db: Session, user_id: uuid.UUID, routine_id: uuid.UUID) -> Routine:
     """Archived routines keep their activities and history but stop counting as active."""
     routine = get_owned_or_404(db, Routine, routine_id, user_id, for_update=True)
     if routine.archived_at is None:
+        for activity in _activities_for_update(db, routine.id):
+            execution.stop_schedule(db, activity)
         routine.archived_at = utcnow()
         db.commit()
         db.refresh(routine)
@@ -142,6 +155,8 @@ def restore_routine(db: Session, user_id: uuid.UUID, routine_id: uuid.UUID) -> R
     if routine.archived_at is not None:
         _ensure_routine_allowed(db, user_id)
         routine.archived_at = None
+        for activity in _activities_for_update(db, routine.id):
+            execution.start_schedule(db, activity)
         routine.sort_order = (
             db.scalar(
                 select(func.coalesce(func.max(Routine.sort_order) + 1, 0)).where(
@@ -155,12 +170,6 @@ def restore_routine(db: Session, user_id: uuid.UUID, routine_id: uuid.UUID) -> R
     return routine
 
 
-def has_history(db: Session, activity_ids: Sequence[uuid.UUID]) -> bool:
-    if not activity_ids:
-        return False
-    return bool(db.scalar(select(exists().where(RoutineOccurrence.activity_id.in_(activity_ids)))))
-
-
 def delete_routine(db: Session, user_id: uuid.UUID, routine_id: uuid.UUID) -> None:
     """Permanently delete a routine that has never been tracked.
 
@@ -171,11 +180,12 @@ def delete_routine(db: Session, user_id: uuid.UUID, routine_id: uuid.UUID) -> No
     activity_ids = list(
         db.scalars(select(RoutineActivity.id).where(RoutineActivity.routine_id == routine.id))
     )
-    if has_history(db, activity_ids):
+    if execution.has_history(db, activity_ids):
         raise ConflictError(
             "This routine has completion history, so it can only be archived.",
             code="routine_has_history",
         )
+    execution.delete_occurrences(db, activity_ids)
     for activity in db.scalars(
         select(RoutineActivity).where(RoutineActivity.routine_id == routine.id)
     ):

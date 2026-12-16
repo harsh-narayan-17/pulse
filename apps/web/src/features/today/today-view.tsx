@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowRight, Check, CirclePlus, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Plus, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, type Ref, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 
 import { MobileFab, PageContainer } from "@/components/layout/app-shell";
-import { ActivityIcon } from "@/components/pulse/activity-icon";
-import { RoutineRing, TaskCheckbox } from "@/components/pulse/checks";
+import { TaskCheckbox } from "@/components/pulse/checks";
 import { PageHeader } from "@/components/pulse/page-header";
 import { SampleDataNote } from "@/components/pulse/sample-note";
 import { Panel, SectionHeading } from "@/components/pulse/panel";
@@ -15,10 +14,14 @@ import { ProgressBar } from "@/components/pulse/progress-bar";
 import { EmptyState } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
 import { useDemoStore } from "@/features/demo/store";
-import { type Activity, describeRecurrence, formatClock, type Task } from "@/features/demo/types";
+import { formatClock, type Task } from "@/features/demo/types";
 import { useMe } from "@/lib/auth/hooks";
 import { addDays, firstName, formatMonthDay, formatShortDate, greeting } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+
+import { useTodayAgenda } from "./api";
+import { HeadingLink, ListCard, QuickAdd } from "./parts";
+import { TodayRoutines } from "./today-routines";
 
 export function TodayView() {
   const { data: user } = useMe();
@@ -27,20 +30,13 @@ export function TodayView() {
   const now = useMemo(() => new Date(), []);
   const tz = user?.timezone;
 
-  const routineRows = store.today.flatMap((row) => {
-    const activity = store.activities.find((a) => a.id === row.activityId);
-    return activity ? [{ row, activity }] : [];
-  });
-  const doneRoutines = routineRows.filter((r) => r.row.done).length;
-  const routineName = (activity: Activity) =>
-    store.routines.find((r) => r.id === activity.routineId)?.name ?? "Routine";
+  const routineSummary = useTodayAgenda().data?.summary ?? { total: 0, completed: 0 };
 
   const todayTasks = store.tasks.filter((t) => t.bucket === "today");
   const backlog = todayTasks.filter((t) => t.backlogFrom && !t.done);
   const scheduled = todayTasks.filter((t) => !t.backlogFrom);
   const doneTasks = todayTasks.filter((t) => t.done).length;
   const tomorrowCount = store.tasks.filter((t) => t.bucket === "tomorrow").length;
-  const defaultRoutine = store.routines[0];
 
   const focusTaskInput = () => {
     taskInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -60,8 +56,8 @@ export function TodayView() {
       />
 
       <SampleDataNote>
-        Sample data. Routine tracking and tasks connect to your account in the next phases; your
-        real routines are on the Routines page.
+        Tasks are sample data until the next phase. Routines are live: checking one off records it
+        on your account.
       </SampleDataNote>
 
       <Panel
@@ -71,10 +67,10 @@ export function TodayView() {
       >
         <ProgressSummary
           label="Routines"
-          done={doneRoutines}
-          total={routineRows.length}
+          done={routineSummary.completed}
+          total={routineSummary.total}
           unit="routine activities"
-          note={`${routineRows.length - doneRoutines} scheduled left`}
+          note={`${routineSummary.total - routineSummary.completed} scheduled left`}
         />
         <ProgressSummary
           label="Tasks"
@@ -88,98 +84,7 @@ export function TodayView() {
       </Panel>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
-        <section aria-labelledby="today-routines" className="flex flex-col gap-3">
-          <SectionHeading
-            id="today-routines"
-            title="Today's routines"
-            badge={
-              <Pill tone="accent" mono>
-                {doneRoutines}/{routineRows.length} today
-              </Pill>
-            }
-            action={<HeadingLink href="/routines">Manage</HeadingLink>}
-          />
-          <ListCard
-            footer={
-              <QuickAdd
-                placeholder={`Add activity to ${defaultRoutine?.name ?? "your routine"}…`}
-                icon={<CirclePlus />}
-                onSubmit={(name) =>
-                  store.addActivity({
-                    routineId: defaultRoutine?.id ?? "",
-                    name,
-                    icon: "",
-                    recurrence: { type: "daily" },
-                    active: true,
-                  })
-                }
-              />
-            }
-          >
-            {routineRows.length === 0 ? (
-              <EmptyState
-                className="rounded-none border-0"
-                title="No routine activities today"
-                description="Activities show up here on the days they're scheduled."
-              />
-            ) : (
-              <ul className="divide-y divide-hairline">
-                {routineRows.map(({ row, activity }) => (
-                  <li
-                    key={row.activityId}
-                    className="flex items-center gap-3 px-4 py-3 transition-colors duration-[120ms] hover:bg-surface-container-low/60"
-                  >
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={row.done}
-                      onClick={() => store.toggleActivity(row.activityId)}
-                      className="group flex min-w-0 flex-1 items-start gap-3 text-left"
-                    >
-                      <RoutineRing checked={row.done} className="mt-0.5" />
-                      <ActivityIcon
-                        name={activity.icon}
-                        className="mt-0.5 size-[18px] shrink-0 text-on-surface-variant"
-                      />
-                      <span className="flex min-w-0 flex-col">
-                        <span
-                          className={cn(
-                            "truncate text-body-md",
-                            row.done ? "text-on-surface-variant line-through" : "text-on-surface",
-                          )}
-                        >
-                          {activity.name}
-                        </span>
-                        {activity.recurrence.type === "weekly_target" ? (
-                          <span className="mt-1 flex min-w-0 items-center gap-2">
-                            <ProgressBar
-                              value={
-                                ((activity.weekCompleted ?? 0) / activity.recurrence.timesPerWeek) *
-                                100
-                              }
-                              className="h-1 w-20 shrink-0"
-                            />
-                            <span className="truncate font-mono text-mono-sm text-on-surface-variant">
-                              {activity.weekCompleted ?? 0}/{activity.recurrence.timesPerWeek}{" "}
-                              completed this week
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="truncate text-label-sm text-on-surface-variant">
-                            {routineName(activity)} · {describeRecurrence(activity.recurrence)}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                    <span className="shrink-0 font-mono text-mono-sm text-on-surface-variant">
-                      {row.tag}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ListCard>
-        </section>
+        <TodayRoutines />
 
         <section aria-labelledby="today-tasks" className="flex flex-col gap-3">
           <SectionHeading
@@ -237,27 +142,6 @@ export function TodayView() {
 
       <MobileFab label="Quick add task" onClick={focusTaskInput} icon={<Plus />} />
     </PageContainer>
-  );
-}
-
-function HeadingLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="text-label-sm text-on-surface-variant transition-colors hover:text-on-surface"
-    >
-      {children}
-    </Link>
-  );
-}
-
-/** List panel whose last row is an inline quick-add form (Stitch Today lists). */
-function ListCard({ children, footer }: { children: ReactNode; footer: ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-lg border border-hairline bg-card">
-      {children}
-      <div className="border-t border-hairline">{footer}</div>
-    </div>
   );
 }
 
@@ -358,51 +242,5 @@ function TaskRow({ task, backlog = false }: { task: Task; backlog?: boolean }) {
         </>
       )}
     </li>
-  );
-}
-
-function QuickAdd({
-  placeholder,
-  icon,
-  onSubmit,
-  inputRef,
-}: {
-  placeholder: string;
-  icon: ReactNode;
-  onSubmit: (value: string) => void;
-  inputRef?: Ref<HTMLInputElement>;
-}) {
-  const [value, setValue] = useState("");
-  return (
-    <form
-      className="flex items-center gap-3 bg-surface-container-low/40 px-4 py-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const trimmed = value.trim();
-        if (!trimmed) return;
-        onSubmit(trimmed);
-        setValue("");
-      }}
-    >
-      <span className="text-on-surface-variant [&_svg]:size-[18px]" aria-hidden>
-        {icon}
-      </span>
-      <input
-        ref={inputRef}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder.replace("…", "")}
-        maxLength={200}
-        className="min-w-0 flex-1 bg-transparent p-1 text-body-md text-on-surface outline-none placeholder:text-on-surface-variant"
-      />
-      <button
-        type="submit"
-        disabled={!value.trim()}
-        className="shrink-0 rounded px-3 py-1 text-label-sm text-primary transition-colors hover:bg-secondary-container/60 disabled:opacity-50"
-      >
-        Add
-      </button>
-    </form>
   );
 }

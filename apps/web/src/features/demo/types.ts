@@ -26,14 +26,6 @@ export interface Routine {
   name: string;
   description?: string;
 }
-
-export interface TodayActivity {
-  activityId: string;
-  done: boolean;
-  /** Mono tag on the right, e.g. "Daily", "2/3", "Mon". */
-  tag: string;
-}
-
 export type TaskBucket = "today" | "tomorrow" | "someday";
 export type Priority = "low" | "normal" | "high";
 

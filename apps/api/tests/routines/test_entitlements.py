@@ -1,17 +1,15 @@
 import threading
 import uuid
-from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, update
+from sqlalchemy import Engine, update
 from sqlalchemy.orm import Session
 
 from app.modules.routines import service
 from app.modules.routines.schemas import RoutineCreateIn
 from app.modules.subscriptions.entitlements import PLAN_ENTITLEMENTS, PlanLimitError, current_plan
 from app.modules.subscriptions.models import Subscription, SubscriptionPlan, SubscriptionStatus
-from app.modules.users.models import User
 from tests.factories import make_subscription, make_user
 from tests.routines.helpers import ENTITLEMENTS, ROUTINES, create_routine, make_premium, signed_in
 
@@ -80,19 +78,6 @@ def test_downgraded_user_keeps_routines_but_cannot_add(client: TestClient, db: S
     assert client.get(ROUTINES).json()["total"] == 2
     response = client.post(ROUTINES, json={"name": "C"})
     assert response.status_code == 403
-
-
-@pytest.fixture
-def committed_user(engine: Engine) -> Iterator[uuid.UUID]:
-    """A user committed outside the per-test transaction, for real concurrency."""
-    with Session(engine) as session:
-        user = make_user(session)
-        session.commit()
-        user_id = user.id
-    yield user_id
-    with Session(engine) as session:
-        session.execute(delete(User).where(User.id == user_id))
-        session.commit()
 
 
 def test_concurrent_creates_cannot_exceed_free_limit(

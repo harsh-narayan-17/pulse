@@ -1,4 +1,4 @@
-import type { Activity, Routine, Task, TodayActivity } from "./types";
+import type { Activity, Routine, Task } from "./types";
 
 /** Sample workspace shown until the real routines/tasks APIs land (Phases 4–5). */
 
@@ -56,13 +56,6 @@ export const MOCK_ACTIVITIES: Activity[] = [
     recurrence: { type: "monthly", dayOfMonth: 1 },
     active: true,
   },
-];
-
-export const MOCK_TODAY: TodayActivity[] = [
-  { activityId: "a-read", done: true, tag: "10p" },
-  { activityId: "a-journal", done: true, tag: "Daily" },
-  { activityId: "a-meditate", done: true, tag: "10m" },
-  { activityId: "a-workout", done: false, tag: "3x/wk" },
 ];
 
 export const MOCK_TASKS: Task[] = [

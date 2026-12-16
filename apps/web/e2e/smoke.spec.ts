@@ -73,13 +73,8 @@ test("profile changes persist", async ({ page }) => {
   await expect(page.getByLabel("Timezone")).toHaveValue("Europe/Berlin");
 });
 
-test("today: complete a routine activity and quick-add a task", async ({ page }) => {
+test("today: quick-add a task", async ({ page }) => {
   await signUp(page);
-  const first = page.getByRole("checkbox").first();
-  const before = await first.getAttribute("aria-checked");
-  await first.click();
-  await expect(first).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
-
   await page.getByLabel("Add a task for today").fill("Buy stamps");
   await page.getByLabel("Add a task for today").press("Enter");
   await expect(page.getByText("Buy stamps")).toBeVisible();

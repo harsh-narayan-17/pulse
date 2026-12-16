@@ -11,3 +11,11 @@ export async function signUp(page: Page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/today");
 }
+
+/** Call the API as the signed-in page (shares its cookies; Origin satisfies the CSRF check). */
+export async function apiPost<T = unknown>(page: Page, path: string, data: unknown): Promise<T> {
+  const origin = new URL(page.url()).origin;
+  const response = await page.request.post(`/api/v1${path}`, { data, headers: { Origin: origin } });
+  if (!response.ok()) throw new Error(`${path}: ${response.status()} ${await response.text()}`);
+  return (await response.json()) as T;
+}

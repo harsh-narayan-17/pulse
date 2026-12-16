@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -76,5 +76,10 @@ class RoutineActivity(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # False = paused: kept in the routine but not scheduled.
     is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The last local date whose periods have been written to routine_occurrences. The
+    # schedule is filled in lazily from the day after this, so no cron job is needed;
+    # pausing, rescheduling and restoring move it to skip days that weren't expected.
+    # NULL (rows from before Phase 5) means "from the day before created_at".
+    scheduled_through: Mapped[date | None]
 
     routine: Mapped["Routine"] = relationship(back_populates="activities")

@@ -35,7 +35,7 @@ users ─┬─ subscriptions            (history; tier is derived, never stored
   - `target_count` is **snapshotted** from the activity (e.g. 3 for "3×/week"), so editing the recurrence never rewrites past periods.
   - Unique on `(activity_id, period_start, period_end)`. Including the end date lets a weekly period and a daily period that start on the same Monday coexist if the recurrence changes mid-week.
   - `status`: `pending`, `completed`, `missed`.
-- **`routine_completions`** is an actual completion: `completed_at` (UTC instant) plus `completion_date` (the user's local date at that moment). Undo sets `undone_at`; rows are never deleted. A partial unique index allows at most **one live completion per occurrence per day**. The N-per-week target itself is enforced in the service layer under a row lock (Phase 5).
+- **`routine_completions`** is an actual completion: `completed_at` (UTC instant) plus `completion_date` (the user's local date at that moment). Undo sets `undone_at`; rows are never deleted. A partial unique index allows at most **one live completion per occurrence per day**. The N-per-week target itself is enforced in the service layer under a row lock (see below).
 
 `recurrence_config` shapes:
 
@@ -46,7 +46,7 @@ users ─┬─ subscriptions            (history; tier is derived, never stored
 | `times_per_week` | `{"target_count": 3}` |
 | `weekly` | `{"interval": 1}`: once per Monday–Sunday week, on any day |
 | `monthly` | `{"interval": 1}`: once per calendar month, on any day |
-| `custom` | reserved; the API rejects it until the standard types are reliable |
+| `custom` | reserved; the API rejects it. Deferred past V1 (PRD: only after the standard types are reliable) |
 
 The API takes and returns recurrence as one object, for example `{"type": "weekdays", "weekdays": [1, 3, 6]}`. Pydantic validates it as a discriminated union (`app/modules/recurrence/schemas.py`):
 - Unknown fields are rejected.
@@ -62,6 +62,25 @@ The API takes and returns recurrence as one object, for example `{"type": "weekd
   - `DELETE` permanently removes a routine or activity only if it has **no occurrences**. Otherwise it returns `409 routine_has_history` / `activity_has_history`, because history is never removed by ordinary operations.
 - An archived routine accepts no new, moved or restored activities (`409 routine_archived`). Its activities stay listed under it with `include_archived=true`.
 - **Ordering:** `PUT /routines/order` and `PUT /routines/{id}/activities/order` take the complete list of non-archived ids. Missing, extra or duplicate ids return `422 invalid_order`. New and restored items go to the end.
+
+### Routine execution (Phase 5)
+
+The recurrence engine (`app/modules/recurrence/engine.py`) is pure date arithmetic on the user's **local** dates: given a recurrence and a day, it returns the period that day belongs to. It never reads the clock or the database. The frontend never computes schedules; it shows what `GET /routines/agenda` returns.
+
+- **No cron job.** `routine_activities.scheduled_through` is the last local date whose periods have been written. Each read or change of a user's routines writes the periods since then, up to today (`INSERT … ON CONFLICT DO NOTHING`, so repeating it is harmless). Periods that ended before today below their target become `missed`. They are recorded, never carried into the next period.
+- **Today** is `now()` in the user's IANA timezone, so days roll over at their midnight, including across DST. Weeks are Monday–Sunday, months are calendar months.
+- **A period already under way** when an activity starts being expected gets a target capped to the days left. "3 times a week" created on a Saturday expects 2.
+- **Schedule changes** first record the past under the old definition, then drop the current period if nothing was done in it:
+  - **Pause, archive, archive the routine:** no new periods while inactive, and paused days are never back-filled or counted as missed. Resuming or restoring starts from that day.
+  - **New recurrence:** applies from today; past periods keep their targets. If the current period has progress and the same dates (e.g. 3→5 a week), it takes the new target, capped to what's still possible: 2 done + 5 days left → 2/5.
+- **Complete:** `POST /activities/{id}/complete` with an optional `{"date": "YYYY-MM-DD"}` (default today).
+  - It's idempotent per day.
+  - A past date is a correction and can turn a missed period into completed.
+  - Errors: `422 date_in_future`, `422 not_scheduled`, `409 target_reached`, `409 activity_paused` (today only), `409 activity_archived`.
+- **Reopen:** `POST /activities/{id}/reopen` sets `undone_at`; the row is never deleted. Reopening something that isn't done is a no-op.
+- **Concurrency:** completing and reopening lock the activity row, so simultaneous requests for one activity run in turn. The partial unique index is the backstop against same-day duplicates. Both are covered by threaded tests.
+- **History** means at least one completion row, live or undone. Pending or missed periods alone are expectations, so an activity with no completions can still be deleted, along with its periods.
+- **Agenda:** `GET /routines/agenda?date=` (default today) groups activities by routine, each with its period, `completed_count`/`target_count`, `completion_dates` and status, plus a summary. Today lists active activities only; a past date lists what was expected then, including activities archived since.
 
 ### Tasks
 
