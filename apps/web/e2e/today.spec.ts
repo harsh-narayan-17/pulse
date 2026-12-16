@@ -55,3 +55,50 @@ test("routine activities are tracked on Today and persist", async ({ page }) => 
   await expect(activity(page, "Stretch")).toHaveAttribute("aria-checked", "false");
   await expect(routines.getByText(/\/4 today$/)).toBeVisible();
 });
+
+test("Today loads in one request and keeps routines and tasks in step", async ({ page }) => {
+  await signUp(page);
+  const routine = await apiPost<{ id: string }>(page, "/routines", { name: "Mornings" });
+  await apiPost(page, `/routines/${routine.id}/activities`, {
+    name: "Swim",
+    // Scheduled on a weekday that isn't today, so nothing from this routine is due.
+    recurrence: { type: "weekdays", weekdays: [((new Date().getDay() + 1) % 7) + 1] },
+  });
+  await apiPost(page, "/tasks", { title: "Overdue report", due_date: "2020-03-02" });
+  await apiPost(page, "/tasks", { title: "Water plants", schedule: "today" });
+
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname.startsWith("/api/v1/") && r.method() === "GET") calls.push(url.pathname);
+  });
+  await page.goto("/today");
+  const progress = page.getByRole("region", { name: "Daily progress" });
+  await expect(progress).toContainText("0 / 2 tasks");
+  await expect(progress).toContainText("1 in backlog");
+  await expect(page.getByText("Tomorrow")).toBeVisible();
+  // Routines, tasks, counts and the quick-add target all come from GET /today.
+  expect(calls.filter((c) => c !== "/api/v1/users/me")).toEqual(["/api/v1/today"]);
+
+  // Quick-add works even when nothing in the routine is due today.
+  await expect(page.getByLabel("Add daily activity to Mornings")).toBeVisible();
+
+  // Completing a task updates the shared progress right away.
+  await page.getByRole("checkbox", { name: 'Mark "Water plants" done' }).click();
+  await expect(progress).toContainText("1 / 2 tasks");
+
+  // Rescheduling the backlog task to tomorrow moves it and updates both counts.
+  await page.getByRole("button", { name: "Reschedule" }).click();
+  await expect(page.getByText("Overdue report")).toBeHidden();
+  await expect(progress).toContainText("Nothing overdue");
+  await expect(page.getByText("1 scheduled")).toBeVisible();
+
+  // A task added on the Tasks screen shows up on Today without a reload.
+  await page.goto("/tasks");
+  await page.getByLabel("Task title").fill("Call mum");
+  await page.getByLabel("Task title").press("Enter");
+  await expect(page.getByRole("button", { name: 'Edit "Call mum"' })).toBeVisible();
+  await page.getByRole("link", { name: "Today" }).first().click();
+  await expect(page.getByText("Call mum")).toBeVisible();
+  await expect(progress).toContainText("1 / 2 tasks");
+});

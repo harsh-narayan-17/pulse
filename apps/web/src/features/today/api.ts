@@ -3,19 +3,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { routineKeys } from "@/features/routines/api";
 import { api, ApiError } from "@/lib/api/client";
 import { useHydrationSafe } from "@/lib/api/hydration";
-import type { Agenda, AgendaItem, Occurrence } from "@/lib/api/types";
+import { todayKey } from "@/lib/api/keys";
+import type { AgendaItem, Occurrence, Today } from "@/lib/api/types";
 
-/** Under the "routines" prefix, so any routine/activity change refreshes it too. */
-export const agendaKey = [...routineKeys.all, "agenda", "today"] as const;
+export { todayKey };
 
-export function useTodayAgenda() {
+/** The whole Today screen in one request. Mutations elsewhere invalidate it. */
+export function useToday() {
   return useHydrationSafe(
     useQuery({
-      queryKey: agendaKey,
-      queryFn: () => api.get<Agenda>("/routines/agenda"),
+      queryKey: todayKey,
+      queryFn: () => api.get<Today>("/today"),
     }),
   );
 }
@@ -37,15 +37,15 @@ export function checkAction(item: AgendaItem, today: string): CheckAction {
   return { kind: "complete" };
 }
 
-function applyOccurrence(agenda: Agenda, next: Occurrence): Agenda {
+function applyOccurrence(day: Today, next: Occurrence): Today {
   let completedDelta = 0;
-  const routines = agenda.routines.map((routine) => ({
+  const routines = day.routines.map((routine) => ({
     ...routine,
     items: routine.items.map((item) => {
       if (item.activity.id !== next.activity_id) return item;
       completedDelta =
         Number(next.status === "completed") - Number(item.occurrence.status === "completed");
-      // Keep `date` as the agenda's day even when a past completion was undone.
+      // Keep `date` as today even when a past completion was undone.
       return {
         ...item,
         occurrence: {
@@ -56,10 +56,14 @@ function applyOccurrence(agenda: Agenda, next: Occurrence): Agenda {
       };
     }),
   }));
+  const summary = day.summary.routines;
   return {
-    ...agenda,
+    ...day,
     routines,
-    summary: { ...agenda.summary, completed: agenda.summary.completed + completedDelta },
+    summary: {
+      ...day.summary,
+      routines: { ...summary, completed: summary.completed + completedDelta },
+    },
   };
 }
 
@@ -94,25 +98,22 @@ export function useToggleActivity() {
       return Promise.resolve(item.occurrence);
     },
     onMutate: async ({ item, action, today }) => {
-      await queryClient.cancelQueries({ queryKey: agendaKey });
-      const previous = queryClient.getQueryData<Agenda>(agendaKey);
+      await queryClient.cancelQueries({ queryKey: todayKey });
+      const previous = queryClient.getQueryData<Today>(todayKey);
       if (previous) {
-        queryClient.setQueryData(
-          agendaKey,
-          applyOccurrence(previous, predict(item, action, today)),
-        );
+        queryClient.setQueryData(todayKey, applyOccurrence(previous, predict(item, action, today)));
       }
       return { previous };
     },
     onSuccess: (occurrence) => {
-      queryClient.setQueryData<Agenda>(agendaKey, (agenda) =>
-        agenda ? applyOccurrence(agenda, occurrence) : agenda,
+      queryClient.setQueryData<Today>(todayKey, (day) =>
+        day ? applyOccurrence(day, occurrence) : day,
       );
     },
     onError: (error, _vars, context) => {
-      if (context?.previous) queryClient.setQueryData(agendaKey, context.previous);
+      if (context?.previous) queryClient.setQueryData(todayKey, context.previous);
       toast.error(error instanceof ApiError ? error.message : "Couldn't update. Please try again.");
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: agendaKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: todayKey }),
   });
 }

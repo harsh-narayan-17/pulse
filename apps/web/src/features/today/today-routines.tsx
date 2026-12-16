@@ -11,28 +11,29 @@ import { Pill } from "@/components/pulse/pill";
 import { ProgressBar } from "@/components/pulse/progress-bar";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
-import { useActivityActions, useRoutines } from "@/features/routines/api";
+import { useActivityActions } from "@/features/routines/api";
 import { ApiError } from "@/lib/api/client";
 import type { AgendaItem } from "@/lib/api/types";
+
+import type { useToday } from "./api";
 import { describeRecurrence } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
-import { checkAction, useTodayAgenda, useToggleActivity } from "./api";
+import { checkAction, useToggleActivity } from "./api";
 import { HeadingLink, ListCard, QuickAdd } from "./parts";
 
 /** "Today's routines": what the recurrence engine expects today, with one-tap check-off. */
-export function TodayRoutines() {
-  const agenda = useTodayAgenda();
-  const routines = useRoutines(false);
+export function TodayRoutines({ day }: { day: ReturnType<typeof useToday> }) {
   const toggle = useToggleActivity();
   const activityActions = useActivityActions();
 
   const rows =
-    agenda.data?.routines.flatMap((r) => r.items.map((item) => ({ item, routine: r }))) ?? [];
-  const summary = agenda.data?.summary ?? { total: 0, completed: 0 };
-  const today = agenda.data?.today ?? "";
-  const firstRoutine = routines.data?.[0];
-  const hasRoutines = (routines.data?.length ?? 0) > 0;
+    day.data?.routines.flatMap((r) => r.items.map((item) => ({ item, routine: r }))) ?? [];
+  const summary = day.data?.summary.routines ?? { total: 0, completed: 0 };
+  const today = day.data?.date ?? "";
+  // Quick-add goes to the first active routine, even if nothing in it is due today.
+  const firstRoutine = day.data?.active_routines[0];
+  const hasRoutines = (day.data?.active_routines.length ?? 0) > 0;
 
   return (
     <section aria-labelledby="today-routines" className="flex flex-col gap-3">
@@ -66,10 +67,10 @@ export function TodayRoutines() {
           ) : null
         }
       >
-        {agenda.isPending || routines.isPending ? (
+        {day.isPending ? (
           <ListSkeleton rows={3} className="rounded-none border-0" />
-        ) : agenda.isError ? (
-          <ErrorState className="rounded-none border-0" onRetry={() => agenda.refetch()} />
+        ) : day.isError ? (
+          <ErrorState className="rounded-none border-0" onRetry={() => day.refetch()} />
         ) : !hasRoutines ? (
           <EmptyState
             className="rounded-none border-0"

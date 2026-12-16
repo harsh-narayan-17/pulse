@@ -5,7 +5,16 @@ import { toast } from "sonner";
 
 import { api, ApiError } from "@/lib/api/client";
 import { useHydrationSafe } from "@/lib/api/hydration";
-import type { Page, Task, TaskBucket, TaskInput, TaskSort, TaskState } from "@/lib/api/types";
+import { todayKey } from "@/lib/api/keys";
+import type {
+  Page,
+  Task,
+  TaskBucket,
+  TaskInput,
+  TaskSort,
+  TaskState,
+  Today,
+} from "@/lib/api/types";
 
 export interface TaskFilters {
   bucket?: TaskBucket;
@@ -38,23 +47,49 @@ function errorToast(error: unknown) {
   );
 }
 
-type ListSnapshot = [readonly unknown[], Page<Task> | undefined][];
+type Snapshot = { lists: [readonly unknown[], Page<Task> | undefined][]; today?: Today };
+
+/** Today's task list with its counts recomputed from the (changed) tasks. */
+function withTasks(day: Today, tasks: Task[]): Today {
+  return {
+    ...day,
+    tasks,
+    summary: {
+      ...day.summary,
+      tasks: {
+        total: tasks.length,
+        completed: tasks.filter((t) => t.status === "completed").length,
+        backlog: tasks.filter((t) => t.is_backlog).length,
+      },
+    },
+  };
+}
 
 export function useTaskActions() {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: taskKeys.all });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+      queryClient.invalidateQueries({ queryKey: todayKey }),
+    ]);
 
-  /** Apply `change` to every cached task list right away; roll back on error. */
-  const optimistic = async (change: (items: Task[]) => Task[]): Promise<ListSnapshot> => {
-    await queryClient.cancelQueries({ queryKey: taskKeys.all });
-    const previous = queryClient.getQueriesData<Page<Task>>({ queryKey: taskKeys.all });
-    for (const [key, page] of previous) {
+  /** Apply `change` to every cached task list (and Today) right away; roll back on error. */
+  const optimistic = async (change: (items: Task[]) => Task[]): Promise<Snapshot> => {
+    await Promise.all([
+      queryClient.cancelQueries({ queryKey: taskKeys.all }),
+      queryClient.cancelQueries({ queryKey: todayKey }),
+    ]);
+    const lists = queryClient.getQueriesData<Page<Task>>({ queryKey: taskKeys.all });
+    for (const [key, page] of lists) {
       if (page) queryClient.setQueryData(key, { ...page, items: change(page.items) });
     }
-    return previous;
+    const today = queryClient.getQueryData<Today>(todayKey);
+    if (today) queryClient.setQueryData(todayKey, withTasks(today, change(today.tasks)));
+    return { lists, today };
   };
-  const rollback = (previous?: ListSnapshot) => {
-    for (const [key, page] of previous ?? []) queryClient.setQueryData(key, page);
+  const rollback = (previous?: Snapshot) => {
+    for (const [key, page] of previous?.lists ?? []) queryClient.setQueryData(key, page);
+    if (previous?.today) queryClient.setQueryData(todayKey, previous.today);
   };
 
   const create = useMutation({

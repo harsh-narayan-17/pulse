@@ -208,6 +208,37 @@ def list_tasks(
     return tasks[page.offset : page.offset + page.limit], len(tasks), clock
 
 
+@dataclass(frozen=True)
+class DayTasks:
+    today: list[Task]
+    tomorrow_pending: int
+    clock: Clock
+
+
+def tasks_for_today(db: Session, user_id: uuid.UUID) -> DayTasks:
+    """Today's bucket (open tasks, backlog, and what was finished today) in manual
+    order, plus how many open tasks are waiting for tomorrow. One query."""
+    clock = clock_for(db, user_id)
+    start_of_today = deadline_at(clock.today, time(0), clock.timezone)
+    tasks = db.scalars(
+        select(Task).where(
+            Task.user_id == user_id,
+            Task.archived_at.is_(None),
+            or_(Task.status == TaskStatus.PENDING, Task.completed_at >= start_of_today),
+        )
+    )
+    today: list[Task] = []
+    tomorrow_pending = 0
+    for task in tasks:
+        bucket = place(task, clock).bucket
+        if bucket == TaskBucket.TODAY:
+            today.append(task)
+        elif bucket == TaskBucket.TOMORROW and task.status == TaskStatus.PENDING:
+            tomorrow_pending += 1
+    today.sort(key=lambda t: _sort_key(t, clock, TaskSort.MANUAL))
+    return DayTasks(today=today, tomorrow_pending=tomorrow_pending, clock=clock)
+
+
 def list_events(db: Session, user_id: uuid.UUID, task_id: uuid.UUID) -> list[TaskEvent]:
     task = get_owned_or_404(db, Task, task_id, user_id)
     return list(

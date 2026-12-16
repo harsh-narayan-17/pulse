@@ -12,20 +12,13 @@ import { Pill } from "@/components/pulse/pill";
 import { ProgressBar } from "@/components/pulse/progress-bar";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
-import { useTaskActions, useTasks } from "@/features/tasks/api";
+import { useTaskActions } from "@/features/tasks/api";
 import type { Task } from "@/lib/api/types";
 import { useMe } from "@/lib/auth/hooks";
-import {
-  addDays,
-  firstName,
-  formatClock,
-  formatDateOnly,
-  formatShortDate,
-  greeting,
-} from "@/lib/dates";
+import { firstName, formatClock, formatDateOnly, formatShortDate, greeting } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
-import { useTodayAgenda } from "./api";
+import { useToday } from "./api";
 import { HeadingLink, ListCard, QuickAdd } from "./parts";
 import { TodayRoutines } from "./today-routines";
 
@@ -35,15 +28,13 @@ export function TodayView() {
   const now = useMemo(() => new Date(), []);
   const tz = user?.timezone;
 
-  const routineSummary = useTodayAgenda().data?.summary ?? { total: 0, completed: 0 };
-
-  const tasks = useTasks({ bucket: "today" });
-  const tomorrow = useTasks({ bucket: "tomorrow", state: "pending" });
-  const todayTasks = tasks.data?.items ?? [];
+  // One request for the whole screen; every count comes from the server.
+  const day = useToday();
+  const routineSummary = day.data?.summary.routines ?? { total: 0, completed: 0 };
+  const taskSummary = day.data?.summary.tasks ?? { total: 0, completed: 0, backlog: 0 };
+  const todayTasks = day.data?.tasks ?? [];
   const backlog = todayTasks.filter((t) => t.is_backlog);
   const scheduled = todayTasks.filter((t) => !t.is_backlog);
-  const doneTasks = todayTasks.filter((t) => t.status === "completed").length;
-  const tomorrowCount = tomorrow.data?.total ?? 0;
   const { create } = useTaskActions();
 
   const focusTaskInput = () => {
@@ -77,23 +68,23 @@ export function TodayView() {
         />
         <ProgressSummary
           label="Tasks"
-          done={doneTasks}
-          total={todayTasks.length}
+          done={taskSummary.completed}
+          total={taskSummary.total}
           unit="tasks"
-          note={backlog.length ? `${backlog.length} in backlog` : "Nothing overdue"}
-          noteTone={backlog.length ? "error" : "default"}
+          note={taskSummary.backlog ? `${taskSummary.backlog} in backlog` : "Nothing overdue"}
+          noteTone={taskSummary.backlog ? "error" : "default"}
           className="md:border-l md:border-hairline md:pl-6"
         />
       </Panel>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
-        <TodayRoutines />
+        <TodayRoutines day={day} />
 
         <section aria-labelledby="today-tasks" className="flex flex-col gap-3">
           <SectionHeading
             id="today-tasks"
             title="Today's tasks"
-            badge={<Pill mono>{todayTasks.length - doneTasks} open</Pill>}
+            badge={<Pill mono>{taskSummary.total - taskSummary.completed} open</Pill>}
             action={<HeadingLink href="/tasks">All tasks</HeadingLink>}
           />
           <ListCard
@@ -106,10 +97,10 @@ export function TodayView() {
               />
             }
           >
-            {tasks.isPending ? (
+            {day.isPending ? (
               <ListSkeleton rows={3} className="rounded-none border-0" />
-            ) : tasks.isError ? (
-              <ErrorState className="rounded-none border-0" onRetry={() => tasks.refetch()} />
+            ) : day.isError ? (
+              <ErrorState className="rounded-none border-0" onRetry={() => day.refetch()} />
             ) : todayTasks.length === 0 ? (
               <EmptyState
                 className="rounded-none border-0"
@@ -131,10 +122,11 @@ export function TodayView() {
           <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-surface-container-low/60 px-4 py-3">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-label-sm text-on-surface">
-                Tomorrow · {formatShortDate(addDays(now, 1), tz)}
+                Tomorrow
+                {day.data && ` · ${formatDateOnly(day.data.tomorrow.date)}`}
               </span>
               <span className="font-mono text-mono-sm text-on-surface-variant">
-                {tomorrowCount} scheduled
+                {day.data?.tomorrow.pending ?? 0} scheduled
               </span>
             </span>
             <Link

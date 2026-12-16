@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
 import { useHydrationSafe } from "@/lib/api/hydration";
+import { todayKey } from "@/lib/api/keys";
 import type { Activity, Entitlements, Page, Recurrence, Routine } from "@/lib/api/types";
 
 export const routineKeys = {
@@ -79,6 +80,7 @@ function useRoutineMutation<TVars, TResult = unknown>(
       Promise.all([
         queryClient.invalidateQueries({ queryKey: routineKeys.all }),
         queryClient.invalidateQueries({ queryKey: entitlementsKey }),
+        queryClient.invalidateQueries({ queryKey: todayKey }),
       ]),
   });
 }

@@ -111,6 +111,18 @@ Placement is computed on every read by `app/modules/tasks/placement.py` from the
 - **Archive and delete.** Removing a task in the UI archives it and offers Undo, which restores it. Archived tasks can't be edited. `DELETE` permanently removes a task only if it was never completed (otherwise `409 task_has_history`).
 - **Lists.** `GET /tasks?state=current` (the default) returns pending tasks plus those completed since the start of today in the user's timezone, so today's finished work stays visible. `pending` and `completed` give exactly those. Filters: `bucket`, `backlog`, `priority`, `q`, `archived`. Sort: `manual` (default), `due`, `priority` or `created`. `PUT /tasks/order` takes any subset of ids, and those tasks swap their existing positions.
 
+### Today screen (Phase 7)
+
+`GET /today` returns everything the Today screen shows in one response:
+- the date, the user's timezone and the current week's bounds;
+- today's routine activities with each one's period progress (the same rules as `GET /routines/agenda`);
+- the user's active routines, used for the empty state and quick-add;
+- Today's tasks in manual order: open, backlog, and completed since local midnight;
+- the number of open tasks for tomorrow;
+- a progress summary. A flexible weekly activity counts as done only once its weekly target is met. Backlog tasks are counted inside Today's task total, not shown as a fourth bucket.
+
+Completing, reopening and creating still use the routine and task endpoints. The web app updates the Today cache optimistically and then refetches `GET /today`.
+
 ### Subscriptions
 
 - A user with no current subscription is on the **free** plan.
