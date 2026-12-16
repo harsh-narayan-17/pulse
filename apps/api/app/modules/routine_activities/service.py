@@ -1,7 +1,9 @@
 """Activity management inside a routine: create, edit, pause, archive, delete, reorder.
 
 Only the activity *definition* is managed here. Completion history lives in
-routine_occurrences / routine_completions and is never touched by these operations.
+routine_occurrences / routine_completions. Changes that affect the schedule (pause,
+resume, archive, restore, new recurrence) call into the execution service so past
+periods are recorded under the old definition and history is never rewritten.
 """
 
 import uuid
@@ -15,8 +17,9 @@ from app.common.time import utcnow
 from app.core.exceptions import ConflictError
 from app.modules.routine_activities.models import RoutineActivity
 from app.modules.routine_activities.schemas import ActivityCreateIn, ActivityUpdateIn
+from app.modules.routine_execution import service as execution
 from app.modules.routines.models import Routine
-from app.modules.routines.service import activities_by_routine, apply_order, has_history
+from app.modules.routines.service import activities_by_routine, apply_order
 
 
 def _active_routine(db: Session, user_id: uuid.UUID, routine_id: uuid.UUID) -> Routine:
@@ -63,6 +66,7 @@ def create_activity(
         is_active=data.is_active,
         sort_order=_next_sort_order(db, routine.id),
     )
+    execution.start_schedule(db, activity)
     db.add(activity)
     db.commit()
     db.refresh(activity)
@@ -76,8 +80,8 @@ def get_activity(db: Session, user_id: uuid.UUID, activity_id: uuid.UUID) -> Rou
 def update_activity(
     db: Session, user_id: uuid.UUID, activity_id: uuid.UUID, data: ActivityUpdateIn
 ) -> RoutineActivity:
-    """Edit a definition. Changing the recurrence affects future periods only; past
-    occurrences keep the target they were created with (Phase 5)."""
+    """Edit a definition. A new recurrence applies from today; past periods keep the
+    targets they were created with."""
     activity = get_owned_or_404(db, RoutineActivity, activity_id, user_id, for_update=True)
     fields = data.model_fields_set
     if data.routine_id is not None and data.routine_id != activity.routine_id:
@@ -90,11 +94,26 @@ def update_activity(
         activity.description = data.description or None
     if "icon" in fields:
         activity.icon = data.icon
-    if data.recurrence is not None:
-        activity.recurrence_type = data.recurrence.type
-        activity.recurrence_config = data.recurrence.to_config()
-    if data.is_active is not None:
-        activity.is_active = data.is_active
+
+    was_active = activity.is_active
+    will_be_active = was_active if data.is_active is None else data.is_active
+    new_recurrence = (
+        data.recurrence
+        if data.recurrence is not None
+        and (data.recurrence.type, data.recurrence.to_config())
+        != (activity.recurrence_type, activity.recurrence_config)
+        else None
+    )
+    if was_active and (not will_be_active or new_recurrence is not None):
+        execution.stop_schedule(db, activity)  # record the past under the old schedule
+    if new_recurrence is not None:
+        activity.recurrence_type = new_recurrence.type
+        activity.recurrence_config = new_recurrence.to_config()
+    activity.is_active = will_be_active
+    if will_be_active and not was_active:
+        execution.start_schedule(db, activity)
+    elif will_be_active and new_recurrence is not None:
+        execution.reschedule(db, activity)
     db.commit()
     db.refresh(activity)
     return activity
@@ -103,6 +122,7 @@ def update_activity(
 def archive_activity(db: Session, user_id: uuid.UUID, activity_id: uuid.UUID) -> RoutineActivity:
     activity = get_owned_or_404(db, RoutineActivity, activity_id, user_id, for_update=True)
     if activity.archived_at is None:
+        execution.stop_schedule(db, activity)
         activity.archived_at = utcnow()
         db.commit()
         db.refresh(activity)
@@ -115,6 +135,7 @@ def restore_activity(db: Session, user_id: uuid.UUID, activity_id: uuid.UUID) ->
         _active_routine(db, user_id, activity.routine_id)
         activity.archived_at = None
         activity.sort_order = _next_sort_order(db, activity.routine_id)
+        execution.start_schedule(db, activity)
         db.commit()
         db.refresh(activity)
     return activity
@@ -123,11 +144,12 @@ def restore_activity(db: Session, user_id: uuid.UUID, activity_id: uuid.UUID) ->
 def delete_activity(db: Session, user_id: uuid.UUID, activity_id: uuid.UUID) -> None:
     """Permanently delete an activity that has never been tracked; otherwise archive it."""
     activity = get_owned_or_404(db, RoutineActivity, activity_id, user_id, for_update=True)
-    if has_history(db, [activity.id]):
+    if execution.has_history(db, [activity.id]):
         raise ConflictError(
             "This activity has completion history, so it can only be archived.",
             code="activity_has_history",
         )
+    execution.delete_occurrences(db, [activity.id])
     db.delete(activity)
     db.commit()
 

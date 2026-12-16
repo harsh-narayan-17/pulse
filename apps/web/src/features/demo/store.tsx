@@ -2,22 +2,17 @@
 
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 
-import { MOCK_ACTIVITIES, MOCK_ROUTINES, MOCK_TASKS, MOCK_TODAY } from "./mock-data";
-import type { Activity, Priority, Routine, Task, TaskBucket, TodayActivity } from "./types";
+import { MOCK_ACTIVITIES, MOCK_ROUTINES, MOCK_TASKS } from "./mock-data";
+import type { Activity, Priority, Routine, Task, TaskBucket } from "./types";
 
 /**
- * In-memory workspace so the Phase 3 screens are fully interactive. Changes survive
- * navigation but not a reload. Replaced by TanStack Query + the API in Phases 4–5.
+ * In-memory sample data for the screens not yet on the API: tasks (Phase 6) and the
+ * statistics view (Phase 8). Changes survive navigation but not a reload.
  */
 interface DemoStore {
   routines: Routine[];
   activities: Activity[];
-  today: TodayActivity[];
   tasks: Task[];
-  toggleActivity: (activityId: string) => void;
-  addActivity: (input: Omit<Activity, "id">) => void;
-  updateActivity: (id: string, patch: Partial<Omit<Activity, "id">>) => void;
-  archiveActivity: (id: string) => void;
   addTask: (input: {
     title: string;
     description?: string;
@@ -38,32 +33,14 @@ const newId = (prefix: string) => `${prefix}-new-${++counter}`;
 
 export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const [routines] = useState(MOCK_ROUTINES);
-  const [activities, setActivities] = useState(MOCK_ACTIVITIES);
-  const [today, setToday] = useState(MOCK_TODAY);
+  const [activities] = useState(MOCK_ACTIVITIES);
   const [tasks, setTasks] = useState(MOCK_TASKS);
 
   const store = useMemo<DemoStore>(
     () => ({
       routines,
       activities,
-      today,
       tasks,
-      toggleActivity: (activityId) =>
-        setToday((rows) =>
-          rows.map((r) => (r.activityId === activityId ? { ...r, done: !r.done } : r)),
-        ),
-      addActivity: (input) => {
-        const id = newId("a");
-        setActivities((rows) => [...rows, { ...input, id }]);
-        if (input.active)
-          setToday((rows) => [...rows, { activityId: id, done: false, tag: "Daily" }]);
-      },
-      updateActivity: (id, patch) =>
-        setActivities((rows) => rows.map((a) => (a.id === id ? { ...a, ...patch } : a))),
-      archiveActivity: (id) => {
-        setActivities((rows) => rows.filter((a) => a.id !== id));
-        setToday((rows) => rows.filter((r) => r.activityId !== id));
-      },
       addTask: ({ title, description, bucket, time, priority = "normal" }) =>
         setTasks((rows) => [
           ...rows,
@@ -102,7 +79,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
           return next;
         }),
     }),
-    [routines, activities, today, tasks],
+    [routines, activities, tasks],
   );
 
   return <DemoContext.Provider value={store}>{children}</DemoContext.Provider>;
