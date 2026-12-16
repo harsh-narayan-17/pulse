@@ -64,6 +64,16 @@ Feature endpoints will live under `/api/v1/`.
 pnpm lint        # ESLint, tsc, Prettier (web) + Ruff, Ruff format, mypy --strict (api)
 pnpm format      # auto-format both apps
 pnpm test:api    # pytest (requires the db container)
+pnpm test:e2e    # Playwright smoke tests (requires db, API and web running; see below)
+```
+
+End-to-end tests drive a real browser at 1440px and 390px. They sign up several users, so start the API with rate limiting off:
+
+```bash
+pnpm --filter web exec playwright install chromium   # once
+RATE_LIMIT_ENABLED=false pnpm dev:api                # terminal 1
+pnpm dev:web                                         # terminal 2
+pnpm test:e2e                                        # terminal 3
 ```
 
 ## Database migrations
@@ -84,6 +94,20 @@ The schema and its conventions (timezones, ISO weekdays, deadline rules, ownersh
 Cookie-based sessions (Argon2id passwords, 15-minute JWT access cookie, rotating refresh cookie, immediate logout). Endpoints, security design and rate limits are in [`docs/auth.md`](docs/auth.md). In development, verification and password-reset emails are printed to the API log.
 
 To try it in Swagger, open http://localhost:8000/docs and call `POST /api/v1/auth/register`; the cookies are then used automatically for `/api/v1/users/me`.
+
+## Frontend conventions
+
+- Next.js 16 App Router. `src/app/(auth)` holds the sign-in screens. `src/app/(app)` holds the signed-in screens inside the shared `AppShell`, with a sidebar on desktop and a top bar, bottom tabs and FAB on mobile.
+- The browser only ever calls `/api/v1/*` on the web origin. `next.config.ts` rewrites that to `API_URL` so session cookies stay first-party. `src/proxy.ts` redirects page requests based on whether a session cookie exists; the API still authenticates every call.
+- `src/lib/api/client.ts` is the only fetch path. It parses the error envelope into `ApiError`, and on a `401` it refreshes once (de-duplicated across concurrent requests) and retries. Server state lives in TanStack Query (`src/lib/auth/hooks.ts`); forms use React Hook Form + Zod.
+- **Design tokens** come from `docs/design/pulse_design_system.md` and live in `src/app/globals.css`, in light and dark (`.dark` class via next-themes). Use the Pulse names in app code: `bg-surface`, `bg-card`, `text-on-surface-variant`, `border-hairline`, `text-body-md`, `text-label-sm`, `font-mono text-mono-sm`, and so on.
+  - Spacing follows the 4px grid on Tailwind's numeric scale: xs=1, sm=2, md=3, lg=4, xl=6, 2xl=8, 3xl=12. Don't add named `--spacing-*` tokens; in Tailwind v4 they hijack `max-w-sm` and friends.
+  - `cn()` (`src/lib/utils.ts`) knows the custom type scale, so `text-body-md` and `text-on-surface` merge correctly.
+- Components:
+  - `src/components/ui` holds the shadcn primitives restyled to Pulse.
+  - `src/components/pulse` holds the shared Pulse pieces: page header, panels, pills, progress bar, routine ring and task checkbox, segmented tabs, form fields, empty/loading/error states, upgrade dialog, and the activity icon set (Lucide).
+  - Screen-specific code lives in `src/features/<screen>`.
+- Today, Tasks, Routines and Statistics run on an in-memory sample workspace (`src/features/demo`) until their APIs land in Phases 4–8. Sign-in, sign-up, password reset, email verification and Settings (profile, timezone, theme, sign out / sign out everywhere) use the real API.
 
 ## Backend conventions
 
