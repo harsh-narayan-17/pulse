@@ -94,3 +94,43 @@ export interface Agenda {
   routines: { id: string; name: string; description: string | null; items: AgendaItem[] }[];
   summary: { total: number; completed: number };
 }
+
+export type TaskBucket = "today" | "tomorrow" | "someday";
+export type TaskPriority = "low" | "normal" | "high";
+export type TaskState = "current" | "pending" | "completed";
+export type TaskSort = "manual" | "due" | "priority" | "created";
+/** Resolved by the server in the user's timezone. */
+export type TaskSchedule = "today" | "tomorrow" | "someday";
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  priority: TaskPriority;
+  status: "pending" | "completed";
+  /** Derived on the server from the deadline, timezone and now. */
+  bucket: TaskBucket;
+  is_backlog: boolean;
+  is_overdue: boolean;
+  /** Local date (YYYY-MM-DD) and time ("HH:MM") of the deadline. */
+  due_date: string | null;
+  due_time: string | null;
+  due_at: string | null;
+  manual_bucket: TaskBucket | null;
+  sort_order: number;
+  completed_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Body for creating or rescheduling: one placement (date, schedule or bucket). */
+export interface TaskInput {
+  title?: string;
+  description?: string | null;
+  priority?: TaskPriority;
+  due_date?: string | null;
+  due_time?: string | null;
+  schedule?: TaskSchedule | null;
+  bucket?: TaskBucket | null;
+}

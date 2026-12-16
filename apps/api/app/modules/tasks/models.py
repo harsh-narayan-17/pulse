@@ -4,10 +4,12 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     String,
     Text,
@@ -86,7 +88,7 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     events: Mapped[list["TaskEvent"]] = relationship(
-        back_populates="task", order_by="TaskEvent.created_at", passive_deletes=True
+        back_populates="task", order_by="TaskEvent.seq", passive_deletes=True
     )
 
 
@@ -117,6 +119,9 @@ class TaskEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
+    # Insertion order. Several events can share a timestamp (one request, or one
+    # transaction), so history is ordered by this, not by created_at.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
     event_type: Mapped[TaskEventType] = mapped_column(str_enum(TaskEventType, "task_event_type"))
     previous_value: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     new_value: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

@@ -1,32 +1,26 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  CalendarRange,
-  GripVertical,
-  Inbox,
-  Plus,
-  ListPlus,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarRange, Inbox, ListPlus, Plus, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import { MobileFab, PageContainer } from "@/components/layout/app-shell";
 import { TaskCheckbox } from "@/components/pulse/checks";
+import { selectClass } from "@/components/pulse/form-field";
 import { PageHeader } from "@/components/pulse/page-header";
-import { SampleDataNote } from "@/components/pulse/sample-note";
 import { ListPanel, Panel, SectionHeading } from "@/components/pulse/panel";
 import { Pill } from "@/components/pulse/pill";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
-import { EmptyState } from "@/components/pulse/states";
+import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
-import { useDemoStore } from "@/features/demo/store";
-import { formatClock, type Priority, type Task, type TaskBucket } from "@/features/demo/types";
 import { useMe } from "@/lib/auth/hooks";
-import { addDays, formatLongDate, formatMonthDay } from "@/lib/dates";
+import type { Task, TaskBucket, TaskSchedule, TaskSort } from "@/lib/api/types";
+import { addDays, formatClock, formatDateOnly, formatLongDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+
+import { useTaskActions, useTasks } from "./api";
+import { EMPTY_SCHEDULE, placementOf, ScheduleFields, type ScheduleValue } from "./schedule-fields";
+import { TaskDialog } from "./task-dialog";
 
 const VIEWS: TaskBucket[] = ["today", "tomorrow", "someday"];
 
@@ -36,18 +30,20 @@ export function TasksView() {
   const requested = params.get("view") as TaskBucket | null;
   const view: TaskBucket = requested && VIEWS.includes(requested) ? requested : "today";
   const [showBacklog, setShowBacklog] = useState(true);
+  const [sort, setSort] = useState<TaskSort>("manual");
+  const [editing, setEditing] = useState<Task>();
   const titleInput = useRef<HTMLInputElement>(null);
-  const store = useDemoStore();
   const { data: user } = useMe();
   const now = useMemo(() => new Date(), []);
 
-  const backlog = store.tasks.filter((t) => t.bucket === "today" && t.backlogFrom && !t.done);
-  const inView = store.tasks.filter((t) => t.bucket === view && !t.backlogFrom);
+  const list = useTasks({ bucket: view, sort });
+  // Backlog lives in Today; it's also counted from the other tabs.
+  const today = useTasks({ bucket: "today", sort });
+  const backlog = (today.data?.items ?? []).filter((t) => t.is_backlog);
+  const inView = (list.data?.items ?? []).filter((t) => !t.is_backlog);
 
   const setView = (next: TaskBucket) =>
-    router.replace(next === "today" ? "/tasks" : `/tasks?view=${next}`, {
-      scroll: false,
-    });
+    router.replace(next === "today" ? "/tasks" : `/tasks?view=${next}`, { scroll: false });
 
   const focusComposer = () => {
     titleInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -91,11 +87,7 @@ export function TasksView() {
         }
       />
 
-      <SampleDataNote>
-        Sample data. Tasks connect to your account in a later phase; changes here reset on reload.
-      </SampleDataNote>
-
-      <Composer key={view} defaultBucket={view} inputRef={titleInput} />
+      <Composer key={view} defaultMode={view} inputRef={titleInput} />
 
       {view === "today" && showBacklog && backlog.length > 0 && (
         <section aria-labelledby="backlog-heading" className="flex flex-col gap-3">
@@ -104,28 +96,11 @@ export function TasksView() {
             title="Backlog"
             tone="error"
             level="title"
-            hint="Incomplete from previous days"
+            hint="Unfinished from previous days"
           />
           <ListPanel>
             {backlog.map((task) => (
-              <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                <TaskCheckbox
-                  checked={task.done}
-                  tone="error"
-                  onCheckedChange={() => store.toggleTask(task.id)}
-                  aria-label={`Mark "${task.title}" done`}
-                />
-                <span className="min-w-0 flex-1 truncate text-body-md text-on-surface">
-                  {task.title}
-                </span>
-                <span className="flex w-full items-center gap-2 pl-7 sm:w-auto sm:pl-0">
-                  <Pill tone="error" mono>
-                    Backlog ·{" "}
-                    {formatMonthDay(new Date(`${task.backlogFrom}T12:00:00`), user?.timezone)}
-                  </Pill>
-                  <MoveButtons task={task} targets={["today", "tomorrow"]} />
-                </span>
-              </li>
+              <BacklogRow key={task.id} task={task} onEdit={() => setEditing(task)} />
             ))}
           </ListPanel>
         </section>
@@ -146,16 +121,33 @@ export function TasksView() {
             view === "tomorrow"
               ? "Moves to Today automatically at midnight"
               : view === "someday"
-                ? "No date yet"
+                ? "No date yet, or later than tomorrow"
                 : undefined
           }
           action={
-            <span className="font-mono text-mono-sm text-on-surface-variant">
-              {inView.length} {inView.length === 1 ? "task" : "tasks"}
+            <span className="flex items-center gap-3">
+              <select
+                aria-label="Sort tasks"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as TaskSort)}
+                className={cn(selectClass, "w-auto py-1 text-label-sm")}
+              >
+                <option value="manual">My order</option>
+                <option value="due">Due time</option>
+                <option value="priority">Priority</option>
+                <option value="created">Newest</option>
+              </select>
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                {inView.length} {inView.length === 1 ? "task" : "tasks"}
+              </span>
             </span>
           }
         />
-        {inView.length === 0 ? (
+        {list.isPending ? (
+          <ListSkeleton rows={4} />
+        ) : list.isError ? (
+          <ErrorState onRetry={() => list.refetch()} />
+        ) : inView.length === 0 ? (
           <EmptyState
             icon={view === "someday" ? <Inbox /> : <CalendarRange />}
             title={
@@ -170,97 +162,149 @@ export function TasksView() {
                 key={task.id}
                 task={task}
                 view={view}
-                first={index === 0}
-                last={index === inView.length - 1}
+                ids={inView.map((t) => t.id)}
+                index={index}
+                reorderable={sort === "manual" && view !== "someday"}
+                onEdit={() => setEditing(task)}
               />
             ))}
           </ListPanel>
         )}
       </section>
 
+      <TaskDialog task={editing} onClose={() => setEditing(undefined)} />
       <MobileFab label="Add task" onClick={focusComposer} icon={<Plus />} />
     </PageContainer>
+  );
+}
+
+function TaskTitle({ task, onEdit }: { task: Task; onEdit: () => void }) {
+  const done = task.status === "completed";
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={`Edit "${task.title}"`}
+      className="flex min-w-0 flex-1 flex-col text-left"
+    >
+      <span className="flex items-center gap-2">
+        {task.priority !== "normal" && (
+          <span
+            className={cn(
+              "size-1.5 shrink-0 rounded-full",
+              task.priority === "high" ? "bg-warning" : "bg-outline-variant",
+            )}
+            aria-label={`${task.priority} priority`}
+            role="img"
+          />
+        )}
+        <span
+          className={cn(
+            "truncate text-body-md",
+            done ? "text-on-surface-variant line-through" : "text-on-surface",
+          )}
+        >
+          {task.title}
+        </span>
+      </span>
+      {task.description && (
+        <span className="truncate text-label-sm text-on-surface-variant">{task.description}</span>
+      )}
+    </button>
   );
 }
 
 function TaskRow({
   task,
   view,
-  first,
-  last,
+  ids,
+  index,
+  reorderable,
+  onEdit,
 }: {
   task: Task;
   view: TaskBucket;
-  first: boolean;
-  last: boolean;
+  ids: string[];
+  index: number;
+  reorderable: boolean;
+  onEdit: () => void;
 }) {
-  const store = useDemoStore();
+  const { toggle, archive, reorder, update } = useTaskActions();
+  const done = task.status === "completed";
+  const move = (direction: -1 | 1) => {
+    const next = [...ids];
+    [next[index], next[index + direction]] = [next[index + direction]!, next[index]!];
+    reorder.mutate(next);
+  };
   return (
     <li className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low">
-      {view !== "someday" && (
-        <GripVertical
-          className="hidden size-4 shrink-0 cursor-grab text-outline-variant sm:block"
-          aria-hidden
-        />
-      )}
       <TaskCheckbox
-        checked={task.done}
-        onCheckedChange={() => store.toggleTask(task.id)}
-        aria-label={`Mark "${task.title}" ${task.done ? "not done" : "done"}`}
+        checked={done}
+        onCheckedChange={() => toggle.mutate(task)}
+        aria-label={`Mark "${task.title}" ${done ? "not done" : "done"}`}
       />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex items-center gap-2">
-          {task.priority !== "normal" && (
-            <span
-              className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                task.priority === "high" ? "bg-warning" : "bg-outline-variant",
-              )}
-              aria-label={`${task.priority} priority`}
-              role="img"
-            />
+      <TaskTitle task={task} onEdit={onEdit} />
+      {view === "someday" ? (
+        <>
+          {task.due_date && (
+            <span className="font-mono text-mono-sm text-on-surface-variant">
+              {formatDateOnly(task.due_date)}
+            </span>
           )}
-          <span
-            className={cn(
-              "truncate text-body-md",
-              task.done ? "text-on-surface-variant line-through" : "text-on-surface",
-            )}
-          >
-            {task.title}
-          </span>
-        </span>
-        {task.description && (
-          <span className="truncate text-label-sm text-on-surface-variant">{task.description}</span>
-        )}
-      </span>
-      {view !== "someday" && (
-        <span className="font-mono text-mono-sm text-on-surface-variant">
-          {task.time ? formatClock(task.time) : "Anytime"}
+          <MoveButtons
+            targets={["today", "tomorrow"]}
+            onMove={(schedule) => update.mutate({ id: task.id, schedule })}
+          />
+        </>
+      ) : (
+        <span
+          className={cn(
+            "font-mono text-mono-sm",
+            task.is_overdue ? "text-error" : "text-on-surface-variant",
+          )}
+        >
+          {task.due_time ? formatClock(task.due_time) : "Anytime"}
         </span>
       )}
-      {view === "someday" ? (
-        <MoveButtons task={task} targets={["today", "tomorrow"]} />
-      ) : (
+      {reorderable && (
         <span className="hidden items-center sm:flex">
-          <IconButton
-            label="Move up"
-            disabled={first}
-            onClick={() => store.reorderTask(task.id, -1)}
-          >
+          <IconButton label="Move up" disabled={index === 0} onClick={() => move(-1)}>
             <ArrowUp />
           </IconButton>
-          <IconButton
-            label="Move down"
-            disabled={last}
-            onClick={() => store.reorderTask(task.id, 1)}
-          >
+          <IconButton label="Move down" disabled={index === ids.length - 1} onClick={() => move(1)}>
             <ArrowDown />
           </IconButton>
         </span>
       )}
-      <IconButton label={`Delete "${task.title}"`} onClick={() => store.deleteTask(task.id)} danger>
+      <IconButton label={`Delete "${task.title}"`} onClick={() => archive.mutate(task)} danger>
         <Trash2 />
       </IconButton>
+    </li>
+  );
+}
+
+function BacklogRow({ task, onEdit }: { task: Task; onEdit: () => void }) {
+  const { toggle, update } = useTaskActions();
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+      <TaskCheckbox
+        checked={false}
+        tone="error"
+        onCheckedChange={() => toggle.mutate(task)}
+        aria-label={`Mark "${task.title}" done`}
+      />
+      <TaskTitle task={task} onEdit={onEdit} />
+      <span className="flex w-full flex-wrap items-center gap-2 pl-7 sm:w-auto sm:pl-0">
+        {task.due_date && (
+          <Pill tone="error" mono>
+            Backlog · {formatDateOnly(task.due_date, { month: "short", day: "numeric" })}
+          </Pill>
+        )}
+        <MoveButtons
+          targets={["today", "tomorrow", "someday"]}
+          onMove={(schedule) => update.mutate({ id: task.id, schedule })}
+        />
+      </span>
     </li>
   );
 }
@@ -297,18 +341,24 @@ function IconButton({
   );
 }
 
-function MoveButtons({ task, targets }: { task: Task; targets: TaskBucket[] }) {
-  const store = useDemoStore();
+const MOVE_LABELS: Record<TaskSchedule, string> = {
+  today: "Today",
+  tomorrow: "Tomorrow",
+  someday: "Someday",
+};
+
+function MoveButtons({
+  targets,
+  onMove,
+}: {
+  targets: TaskSchedule[];
+  onMove: (schedule: TaskSchedule) => void;
+}) {
   return (
     <span className="flex items-center gap-1">
       {targets.map((target) => (
-        <Button
-          key={target}
-          variant="secondary"
-          size="sm"
-          onClick={() => store.moveTask(task.id, target)}
-        >
-          {target === "today" ? "Today" : "Tomorrow"}
+        <Button key={target} variant="secondary" size="sm" onClick={() => onMove(target)}>
+          {MOVE_LABELS[target]}
         </Button>
       ))}
     </span>
@@ -316,23 +366,18 @@ function MoveButtons({ task, targets }: { task: Task; targets: TaskBucket[] }) {
 }
 
 function Composer({
-  defaultBucket,
+  defaultMode,
   inputRef,
 }: {
-  defaultBucket: TaskBucket;
+  defaultMode: TaskBucket;
   inputRef: React.Ref<HTMLInputElement>;
 }) {
-  const store = useDemoStore();
-  const { data: user } = useMe();
-  const now = useMemo(() => new Date(), []);
+  const { create } = useTaskActions();
+  const fresh: ScheduleValue = { ...EMPTY_SCHEDULE, mode: defaultMode };
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState(false);
   const [description, setDescription] = useState("");
-  const [bucket, setBucket] = useState<TaskBucket>(defaultBucket);
-  const [time, setTime] = useState("");
-  const [priority, setPriority] = useState<Priority>("normal");
-  const field =
-    "rounded border border-hairline bg-surface px-2 py-1 text-body-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary";
+  const [schedule, setSchedule] = useState<ScheduleValue>(fresh);
 
   return (
     <Panel className="p-4">
@@ -342,17 +387,21 @@ function Composer({
         onSubmit={(event) => {
           event.preventDefault();
           if (!title.trim()) return;
-          store.addTask({
-            title: title.trim(),
-            description: description.trim() || undefined,
-            bucket,
-            time: bucket !== "someday" && time ? time : undefined,
-            priority,
-          });
-          setTitle("");
-          setDescription("");
-          setTime("");
-          setPriority("normal");
+          create.mutate(
+            {
+              title: title.trim(),
+              description: description.trim() || null,
+              priority: schedule.priority,
+              ...placementOf(schedule),
+            },
+            {
+              onSuccess: () => {
+                setTitle("");
+                setDescription("");
+                setSchedule((s) => ({ ...s, time: "", priority: "normal" }));
+              },
+            },
+          );
         }}
       >
         <div className="flex items-center gap-2 sm:gap-3">
@@ -363,7 +412,7 @@ function Composer({
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Task title — press Enter to add…"
             aria-label="Task title"
-            maxLength={200}
+            maxLength={500}
             className="min-w-0 flex-1 bg-transparent p-0 text-body-md text-on-surface outline-none placeholder:text-on-surface-variant"
           />
           <button
@@ -375,53 +424,21 @@ function Composer({
           >
             Details
           </button>
-          <Button type="submit" className="shrink-0 py-1">
+          <Button type="submit" className="shrink-0 py-1" disabled={create.isPending}>
             Add task
           </Button>
         </div>
         {details && (
-          <div
-            id="composer-details"
-            className="grid grid-cols-1 gap-2 border-t border-hairline pt-3 sm:grid-cols-3"
-          >
+          <div id="composer-details" className="flex flex-col gap-2 border-t border-hairline pt-3">
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Notes or description…"
               aria-label="Description"
-              maxLength={2000}
-              className={cn(field, "placeholder:text-on-surface-variant sm:col-span-3")}
+              maxLength={5000}
+              className={cn(selectClass, "py-1 text-body-sm placeholder:text-on-surface-variant")}
             />
-            <select
-              aria-label="Schedule"
-              value={bucket}
-              onChange={(e) => setBucket(e.target.value as TaskBucket)}
-              className={field}
-            >
-              <option value="today">Today ({formatMonthDay(now, user?.timezone)})</option>
-              <option value="tomorrow">
-                Tomorrow ({formatMonthDay(addDays(now, 1), user?.timezone)})
-              </option>
-              <option value="someday">Someday (No date)</option>
-            </select>
-            <input
-              type="time"
-              aria-label="Optional time"
-              value={time}
-              disabled={bucket === "someday"}
-              onChange={(e) => setTime(e.target.value)}
-              className={cn(field, "font-mono text-mono-sm disabled:opacity-50")}
-            />
-            <select
-              aria-label="Priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as Priority)}
-              className={field}
-            >
-              <option value="normal">Priority: Normal</option>
-              <option value="high">Priority: High</option>
-              <option value="low">Priority: Low</option>
-            </select>
+            <ScheduleFields value={schedule} onChange={setSchedule} />
           </div>
         )}
       </form>

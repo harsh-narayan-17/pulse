@@ -1,6 +1,5 @@
 /**
- * View models for the app screens. Phase 3 fills them from mock data; Phases 4–5 map
- * API responses onto the same shapes.
+ * Sample-data shapes for the Statistics screen, until it moves to the API in Phase 8.
  */
 
 export type Recurrence =
@@ -26,22 +25,6 @@ export interface Routine {
   name: string;
   description?: string;
 }
-export type TaskBucket = "today" | "tomorrow" | "someday";
-export type Priority = "low" | "normal" | "high";
-
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  bucket: TaskBucket;
-  /** "HH:MM" 24h, optional. */
-  time?: string;
-  priority: Priority;
-  done: boolean;
-  /** Date (YYYY-MM-DD) it was originally scheduled for, when it rolled into backlog. */
-  backlogFrom?: string;
-}
-
 export const WEEKDAYS = [
   "Monday",
   "Tuesday",
@@ -71,11 +54,4 @@ export function ordinal(n: number): string {
   const suffix = ["th", "st", "nd", "rd"];
   const v = n % 100;
   return n + (suffix[(v - 20) % 10] ?? suffix[v] ?? suffix[0]!);
-}
-
-export function formatClock(time: string): string {
-  const [h = 0, m = 0] = time.split(":").map(Number);
-  const suffix = h >= 12 ? "PM" : "AM";
-  const hour = h % 12 === 0 ? 12 : h % 12;
-  return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
 }

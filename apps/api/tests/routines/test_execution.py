@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.routine_execution.models import RoutineCompletion, RoutineOccurrence
 from tests.auth.helpers import error_code, register
-from tests.routines.conftest import Clock
+from tests.clock import Clock
 from tests.routines.helpers import (
     ACTIVITIES,
     ROUTINES,

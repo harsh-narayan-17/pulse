@@ -1,6 +1,6 @@
-import type { Activity, Routine, Task } from "./types";
+import type { Activity, Routine } from "./types";
 
-/** Sample workspace shown until the real routines/tasks APIs land (Phases 4–5). */
+/** Sample data for the Statistics screen until it moves to the API (Phase 8). */
 
 export const MOCK_ROUTINES: Routine[] = [
   { id: "r-daily", name: "Personal Development", description: "Growth" },
@@ -55,93 +55,6 @@ export const MOCK_ACTIVITIES: Activity[] = [
     icon: "droplet",
     recurrence: { type: "monthly", dayOfMonth: 1 },
     active: true,
-  },
-];
-
-export const MOCK_TASKS: Task[] = [
-  {
-    id: "t-tax",
-    title: "Submit tax documents",
-    bucket: "today",
-    priority: "high",
-    done: false,
-    backlogFrom: "2026-12-14",
-  },
-  {
-    id: "t-fridge",
-    title: "Fix fridge leak",
-    bucket: "today",
-    priority: "normal",
-    done: false,
-    backlogFrom: "2026-12-13",
-  },
-  {
-    id: "t-standup",
-    title: "Morning standup",
-    bucket: "today",
-    time: "09:30",
-    priority: "normal",
-    done: true,
-  },
-  {
-    id: "t-review",
-    title: "Q4 performance review",
-    bucket: "today",
-    time: "11:00",
-    priority: "high",
-    done: false,
-  },
-  {
-    id: "t-dentist",
-    title: "Call dentist for appointment",
-    bucket: "today",
-    priority: "normal",
-    done: false,
-  },
-  {
-    id: "t-grocery",
-    title: "Pick up groceries",
-    bucket: "today",
-    time: "17:30",
-    priority: "low",
-    done: false,
-  },
-  {
-    id: "t-lisa",
-    title: "Weekly sync with Lisa",
-    bucket: "tomorrow",
-    time: "10:00",
-    priority: "normal",
-    done: false,
-  },
-  {
-    id: "t-dryclean",
-    title: "Pick up dry cleaning",
-    bucket: "tomorrow",
-    priority: "normal",
-    done: false,
-  },
-  {
-    id: "t-ux",
-    title: "Review UX research doc",
-    bucket: "tomorrow",
-    time: "15:00",
-    priority: "normal",
-    done: false,
-  },
-  {
-    id: "t-japanese",
-    title: "Learn basic Japanese phrases",
-    bucket: "someday",
-    priority: "low",
-    done: false,
-  },
-  {
-    id: "t-garage",
-    title: "Organize the garage",
-    bucket: "someday",
-    priority: "normal",
-    done: false,
   },
 ];
 

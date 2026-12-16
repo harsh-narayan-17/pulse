@@ -93,6 +93,24 @@ The recurrence engine (`app/modules/recurrence/engine.py`) is pure date arithmet
 - `priority`: `low` / `normal` / `high`, default `normal`. This field comes from the Stitch design rather than the PRD; it was confirmed for V1. Task labels are **not** in V1.
 - `task_events` is an append-only history (`created`, `completed`, `reopened`, `rescheduled`, `bucket_changed`, …) with `previous_value` / `new_value` JSONB, e.g. the original due date before a reschedule.
 
+### Task management rules (Phase 6)
+
+Placement is computed on every read by `app/modules/tasks/placement.py` from the deadline, the user's timezone and the current time. Nothing is stored or moved at midnight.
+
+| Task | Bucket | Backlog | Overdue |
+|---|---|---|---|
+| Undated | its `manual_bucket` | never | never |
+| Due today or earlier | Today | pending and due before today | pending and (backlog, or `due_at` has passed) |
+| Due tomorrow | Tomorrow | no | no |
+| Due after tomorrow | Someday, shown with its date | no | no |
+
+- **Moving a task.** Requests may send a `schedule` of `today`, `tomorrow` or `someday`, and the server resolves it in the user's timezone. Today and Tomorrow set a real `due_date`, so a task placed on Tomorrow moves to Today on its own at local midnight. Someday clears the deadline. The client never computes local dates.
+- **Deadlines.** A request may send `due_date` plus an optional `due_time`, and the server converts them to a `due_at` instant. Only one of `due_date`, `schedule` or `bucket` may be sent. Sending any of these replaces the whole placement, and an unchanged placement records no event.
+- **Events.** A move between two undated buckets records `bucket_changed`. Every other placement change records `rescheduled`. Both keep the previous deadline. Events are ordered by an identity column, `seq`, because events written in the same transaction share a timestamp.
+- **Complete and reopen** are idempotent.
+- **Archive and delete.** Removing a task in the UI archives it and offers Undo, which restores it. Archived tasks can't be edited. `DELETE` permanently removes a task only if it was never completed (otherwise `409 task_has_history`).
+- **Lists.** `GET /tasks?state=current` (the default) returns pending tasks plus those completed since the start of today in the user's timezone, so today's finished work stays visible. `pending` and `completed` give exactly those. Filters: `bucket`, `backlog`, `priority`, `q`, `archived`. Sort: `manual` (default), `due`, `priority` or `created`. `PUT /tasks/order` takes any subset of ids, and those tasks swap their existing positions.
+
 ### Subscriptions
 
 - A user with no current subscription is on the **free** plan.
