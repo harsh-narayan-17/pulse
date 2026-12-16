@@ -56,6 +56,13 @@ class Settings(BaseSettings):
             self.jwt_secret == INSECURE_DEV_SECRET or len(self.jwt_secret) < 32
         ):
             raise ValueError("JWT_SECRET must be set to a random value of 32+ characters")
+        if self.environment == "production":
+            # Credentialed CORS must name exact HTTPS origins.
+            bad = [o for o in self.cors_origins if o == "*" or not o.startswith("https://")]
+            if bad:
+                raise ValueError(f"CORS_ORIGINS must be explicit https:// origins, not {bad}")
+            if self.cookie_secure is False:
+                raise ValueError("COOKIE_SECURE can't be disabled in production")
         return self
 
     @property

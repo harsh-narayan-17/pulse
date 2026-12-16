@@ -1,6 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, CalendarRange, Inbox, ListPlus, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarRange,
+  EllipsisVertical,
+  Inbox,
+  ListPlus,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
@@ -13,6 +22,12 @@ import { Pill } from "@/components/pulse/pill";
 import { SegmentedTabs } from "@/components/pulse/segmented-tabs";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/pulse/states";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useMe } from "@/lib/auth/hooks";
 import type { Task, TaskBucket, TaskSchedule, TaskSort } from "@/lib/api/types";
 import { addDays, formatClock, formatDateOnly, formatLongDate } from "@/lib/dates";
@@ -267,14 +282,37 @@ function TaskRow({
         </span>
       )}
       {reorderable && (
-        <span className="hidden items-center sm:flex">
-          <IconButton label="Move up" disabled={index === 0} onClick={() => move(-1)}>
-            <ArrowUp />
-          </IconButton>
-          <IconButton label="Move down" disabled={index === ids.length - 1} onClick={() => move(1)}>
-            <ArrowDown />
-          </IconButton>
-        </span>
+        <>
+          <span className="hidden items-center sm:flex">
+            <IconButton label="Move up" disabled={index === 0} onClick={() => move(-1)}>
+              <ArrowUp />
+            </IconButton>
+            <IconButton
+              label="Move down"
+              disabled={index === ids.length - 1}
+              onClick={() => move(1)}
+            >
+              <ArrowDown />
+            </IconButton>
+          </span>
+          {/* Phones: one compact menu instead of two more buttons in the row. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Reorder "${task.title}"`}
+              className="rounded p-1 text-on-surface-variant hover:bg-surface-container sm:hidden"
+            >
+              <EllipsisVertical className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={index === 0} onSelect={() => move(-1)}>
+                <ArrowUp /> Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={index === ids.length - 1} onSelect={() => move(1)}>
+                <ArrowDown /> Move down
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
       )}
       <IconButton label={`Delete "${task.title}"`} onClick={() => archive.mutate(task)} danger>
         <Trash2 />

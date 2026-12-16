@@ -1,4 +1,5 @@
 import os
+import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, delete
 from sqlalchemy.orm import Session
 
 # Point the app at the dedicated test database *before* app modules are imported.
@@ -22,7 +23,9 @@ from app.core.database import get_db
 from app.core.email import memory_sender
 from app.core.rate_limit import limiter
 from app.main import create_app
+from app.modules.users.models import User
 from tests.clock import Clock
+from tests.factories import make_user
 
 API_ROOT = Path(__file__).resolve().parents[1]
 
@@ -106,3 +109,16 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     frozen = Clock()
     monkeypatch.setattr("app.common.time.utcnow", lambda: frozen.now)
     return frozen
+
+
+@pytest.fixture
+def committed_user(engine: Engine) -> Iterator[uuid.UUID]:
+    """A user committed outside the per-test transaction, for real concurrency."""
+    with Session(engine) as session:
+        user = make_user(session)
+        session.commit()
+        user_id = user.id
+    yield user_id
+    with Session(engine) as session:
+        session.execute(delete(User).where(User.id == user_id))
+        session.commit()

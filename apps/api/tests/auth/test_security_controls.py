@@ -88,6 +88,26 @@ def test_production_requires_real_jwt_secret() -> None:
         Settings(environment="production")
     with pytest.raises(ValidationError):
         Settings(environment="production", jwt_secret="too-short")
-    settings = Settings(environment="production", jwt_secret="x" * 48)
+    settings = Settings(
+        environment="production", jwt_secret="x" * 48, cors_origins=["https://pulse.example"]
+    )
     assert settings.secure_cookies is True
     assert Settings(environment="development").secure_cookies is False
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"cors_origins": ["*"]},
+        {"cors_origins": ["http://pulse.example"]},
+        {"cors_origins": ["https://pulse.example", "*"]},
+        {"cors_origins": ["https://pulse.example"], "cookie_secure": False},
+    ],
+)
+def test_production_refuses_unsafe_cors_and_cookies(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Settings(environment="production", jwt_secret="x" * 48, **overrides)  # type: ignore[arg-type]
+
+
+def test_development_allows_local_http_origins() -> None:
+    assert Settings(environment="development").cors_origins == ["http://localhost:3000"]

@@ -9,6 +9,17 @@ from app.core.exceptions import error_response
 from app.core.logging import request_id_var
 
 REQUEST_ID_HEADER = "X-Request-ID"
+
+# Sent on every response. The API only serves JSON, so it can be strict: nothing may
+# frame it, sniff it into another type, or leak its URL in a Referer.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+# Docs pages need scripts and styles from a CDN; the strict policy would blank them.
+DOCS_PATHS = ("/docs", "/redoc")
 logger = logging.getLogger("app.request")
 
 
@@ -41,7 +52,15 @@ class RequestContextMiddleware:
             if message["type"] == "http.response.start":
                 status_code = message["status"]
                 response_started = True
-                MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
+                headers = MutableHeaders(scope=message)
+                headers[REQUEST_ID_HEADER] = request_id
+                for name, value in SECURITY_HEADERS.items():
+                    if name == "Content-Security-Policy" and scope["path"].startswith(DOCS_PATHS):
+                        continue
+                    headers.setdefault(name, value)
+                # Responses are per-user: no browser or shared cache may keep them.
+                if scope["path"].startswith("/api/"):
+                    headers.setdefault("Cache-Control", "no-store")
             await send(message)
 
         try:

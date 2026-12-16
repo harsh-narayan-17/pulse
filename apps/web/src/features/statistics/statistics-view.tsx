@@ -331,7 +331,7 @@ function RoutineAnalytics({ data }: { data: Statistics }) {
         />
       ) : (
         <Panel className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left">
+          <table className="block w-full text-left sm:table">
             <thead className="sr-only">
               <tr>
                 <th scope="col">Activity</th>
@@ -340,10 +340,10 @@ function RoutineAnalytics({ data }: { data: Statistics }) {
                 <th scope="col">Recent</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block sm:table-row-group">
               {data.routines.map((routine) => (
                 <Fragment key={routine.id}>
-                  <tr className="border-b border-hairline bg-surface-container-low">
+                  <tr className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-container-low sm:table-row">
                     <th
                       scope="rowgroup"
                       colSpan={3}
@@ -377,8 +377,9 @@ function ActivityRow({ activity }: { activity: ActivityStats }) {
   const unit = activity.recurrence.type === "monthly" ? "month" : "week";
   const recent = activity.recent_periods;
   return (
-    <tr className="border-b border-hairline last:border-0">
-      <th scope="row" className="px-4 py-3 font-normal">
+    // Phones stack each row (name, then the numbers); wider screens show columns.
+    <tr className="flex flex-wrap items-center gap-x-4 border-b border-hairline px-4 py-3 last:border-0 sm:table-row sm:p-0">
+      <th scope="row" className="w-full pb-2 font-normal sm:w-auto sm:px-4 sm:py-3">
         <span className="flex items-center gap-3">
           <ActivityIcon
             name={activity.icon}
@@ -391,19 +392,19 @@ function ActivityRow({ activity }: { activity: ActivityStats }) {
         </span>
       </th>
       <td
-        className="px-4 py-3 font-mono text-mono-sm text-on-surface"
+        className="font-mono text-mono-sm text-on-surface sm:px-4 sm:py-3"
         title={`${activity.completion.completed} of ${activity.completion.expected}`}
       >
         {percent(activity.completion.rate)}
       </td>
-      <td className="px-4 py-3 font-mono text-mono-sm text-on-surface-variant">
+      <td className="font-mono text-mono-sm whitespace-nowrap text-on-surface-variant sm:px-4 sm:py-3">
         {activity.measure === "day"
           ? `${activity.current_streak.length}d streak`
           : recent.expected
             ? `${recent.completed}/${recent.expected} ${unit}s hit`
             : `No full ${unit}s yet`}
       </td>
-      <td className="px-4 py-3">
+      <td className="ml-auto sm:px-4 sm:py-3">
         {activity.measure === "day" ? (
           <HistoryDots history={activity.history} />
         ) : (
