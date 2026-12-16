@@ -100,7 +100,36 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (input: { name?: string; timezone?: string }) =>
       api.patch<User>("/users/me", input),
-    onSuccess: (user) => queryClient.setQueryData(meQueryKey, user),
+    onSuccess: (user, input) => {
+      queryClient.setQueryData(meQueryKey, user);
+      // A new timezone moves "today": refetch everything that depends on it.
+      if (input.timezone) {
+        return queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== "users",
+        });
+      }
+    },
+  });
+}
+
+/** Change the password while signed in. Other devices are signed out; this one stays. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: { current_password: string; new_password: string }) =>
+      api.post<void>("/auth/password/change", { ...input }),
+  });
+}
+
+/** Permanently delete the account after confirming the password. */
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: (password: string) => api.delete<void>("/users/me", { body: { password } }),
+    onSuccess: () => {
+      queryClient.clear();
+      router.replace("/login?account=deleted");
+    },
   });
 }
 

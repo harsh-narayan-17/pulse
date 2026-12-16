@@ -2,7 +2,7 @@
 
 import { LogOut, MailCheck, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/app-shell";
@@ -27,8 +27,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { PLAN_SWITCH_AVAILABLE, useEntitlements, useSetPlan } from "@/features/routines/api";
 import { ApiError, fieldErrors } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
 import type { User } from "@/lib/api/types";
-import { useLogout, useMe, useResendVerification, useUpdateProfile } from "@/lib/auth/hooks";
+import {
+  useChangePassword,
+  useDeleteAccount,
+  useLogout,
+  useMe,
+  useResendVerification,
+  useUpdateProfile,
+} from "@/lib/auth/hooks";
 
 export function SettingsView() {
   const { data: user } = useMe();
@@ -50,7 +58,9 @@ export function SettingsView() {
       <ProfileSection key={`${user.name}|${user.timezone}`} user={user} />
       <AppearanceSection />
       <PlanSection />
+      <PasswordSection />
       <SessionsSection />
+      <DeleteAccountSection />
     </PageContainer>
   );
 }
@@ -277,7 +287,7 @@ function PlanSection() {
               </span>
               <span className="font-mono text-mono-sm text-on-surface-variant">
                 {data.max_active_routines === null
-                  ? `${data.active_routines} active routines`
+                  ? `${data.active_routines} active routine${data.active_routines === 1 ? "" : "s"}`
                   : `${data.active_routines} of ${data.max_active_routines} active routine${
                       data.max_active_routines === 1 ? "" : "s"
                     }`}
@@ -369,6 +379,209 @@ function SessionsSection() {
                 Sign out everywhere
               </AlertDialogAction>
             </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </Section>
+  );
+}
+
+function PasswordSection() {
+  const change = useChangePassword();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [touched, setTouched] = useState(false);
+
+  const apiError = change.error instanceof ApiError ? change.error : undefined;
+  const currentError = apiError?.code === "invalid_password" ? apiError.message : undefined;
+  const newError =
+    fieldErrors(change.error).new_password ??
+    (apiError?.code === "password_unchanged" ? apiError.message : undefined) ??
+    (touched && next.length > 0 && next.length < 8 ? "Use at least 8 characters." : undefined);
+  const confirmError =
+    touched && confirm.length > 0 && confirm !== next ? "The passwords don't match." : undefined;
+  const ready = current.length > 0 && next.length >= 8 && confirm === next;
+  const otherError =
+    apiError && !currentError && !newError && apiError.code !== "validation_error"
+      ? apiError.message
+      : undefined;
+
+  return (
+    <Section
+      title="Password"
+      description="Changing it signs out your other devices. You stay signed in here."
+    >
+      <form
+        aria-label="Change password"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setTouched(true);
+          if (!ready) return;
+          change.mutate(
+            { current_password: current, new_password: next },
+            {
+              onSuccess: () => {
+                setCurrent("");
+                setNext("");
+                setConfirm("");
+                setTouched(false);
+                toast.success("Password changed", {
+                  description: "Your other devices were signed out.",
+                });
+              },
+            },
+          );
+        }}
+      >
+        <FormError>{otherError}</FormError>
+        <PasswordField
+          label="Current password"
+          autoComplete="current-password"
+          value={current}
+          onChange={setCurrent}
+          error={currentError}
+        />
+        <PasswordField
+          label="New password"
+          autoComplete="new-password"
+          value={next}
+          onChange={(value) => {
+            setNext(value);
+            change.reset();
+          }}
+          error={newError}
+          hint="At least 8 characters."
+        />
+        <PasswordField
+          label="Confirm new password"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={setConfirm}
+          error={confirmError}
+        />
+        <div className="flex justify-end border-t border-hairline pt-4">
+          <Button type="submit" size="lg" disabled={!ready || change.isPending}>
+            {change.isPending ? "Changing…" : "Change password"}
+          </Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+function PasswordField({
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+  autoComplete,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  hint?: string;
+  autoComplete: string;
+}) {
+  const id = useId();
+  const note = error ?? hint;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-label-lg text-on-surface">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="password"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        maxLength={128}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={note ? `${id}-note` : undefined}
+        className={inputClass}
+      />
+      {note && (
+        <span
+          id={`${id}-note`}
+          className={cn("text-body-sm", error ? "text-error" : "text-on-surface-variant")}
+        >
+          {note}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function DeleteAccountSection() {
+  const remove = useDeleteAccount();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const error = remove.error instanceof ApiError ? remove.error.message : undefined;
+
+  return (
+    <Section
+      title="Delete account"
+      description="Permanently deletes your routines, history, tasks and settings."
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-body-sm text-on-surface-variant">
+          This can&apos;t be undone. Your email address becomes free to use again.
+        </span>
+        <AlertDialog
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) {
+              setPassword("");
+              remove.reset();
+            }
+          }}
+        >
+          <AlertDialogTrigger asChild>
+            <Button variant="secondary" size="lg" className="text-error">
+              Delete account
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (password) remove.mutate(password);
+              }}
+              className="flex flex-col gap-4"
+            >
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Every routine, activity, completion record and task is deleted permanently. Enter
+                  your password to confirm.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <PasswordField
+                label="Password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(value) => {
+                  setPassword(value);
+                  remove.reset();
+                }}
+                error={error}
+              />
+              <AlertDialogFooter>
+                <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={!password || remove.isPending}
+                >
+                  {remove.isPending ? "Deleting…" : "Delete permanently"}
+                </Button>
+              </AlertDialogFooter>
+            </form>
           </AlertDialogContent>
         </AlertDialog>
       </div>

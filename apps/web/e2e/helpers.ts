@@ -1,15 +1,17 @@
 import type { Page } from "@playwright/test";
 
-/** Register a fresh user through the UI; ends on /today. */
-export async function signUp(page: Page) {
+export const E2E_PASSWORD = "correct-horse-1";
+
+/** Register a fresh user through the UI; ends on /today. Returns the email used. */
+export async function signUp(page: Page): Promise<string> {
+  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   await page.goto("/signup");
   await page.getByLabel("Full name").fill("Claire Bennett");
-  await page
-    .getByLabel("Email")
-    .fill(`e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`);
-  await page.getByLabel("Password").fill("correct-horse-1");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/today");
+  return email;
 }
 
 /** Call the API as the signed-in page (shares its cookies; Origin satisfies the CSRF check). */

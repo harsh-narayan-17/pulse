@@ -18,6 +18,7 @@ from app.modules.auth.cookies import (
 from app.modules.auth.dependencies import CurrentAuth, CurrentUser
 from app.modules.auth.schemas import (
     LoginIn,
+    PasswordChangeIn,
     PasswordResetConfirmIn,
     PasswordResetRequestIn,
     RegisterIn,
@@ -143,3 +144,18 @@ def confirm_password_reset(body: PasswordResetConfirmIn, response: Response, db:
     """Set a new password and sign out all sessions."""
     service.reset_password(db, body.token, body.new_password)
     clear_session_cookies(response)
+
+
+@router.post(
+    "/password/change",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={400: {"model": ErrorResponse, "description": "Current password incorrect"}},
+)
+def change_password(
+    body: PasswordChangeIn, auth: CurrentAuth, db: DbSession, sender: Sender
+) -> None:
+    """Change the password while signed in. Other sessions are signed out; this one stays."""
+    limiter.hit(f"password-change:user:{auth.user.id}", 5, 15 * MINUTE)
+    service.change_password(
+        db, auth.user, auth.session_id, body.current_password, body.new_password, sender
+    )

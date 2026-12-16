@@ -139,6 +139,26 @@ Statistics are calculated by `app/modules/statistics/` from recorded periods and
   - `GET /statistics?range=week|month` is Premium. Routes declare the feature they need with `require_feature(...)` from the entitlement service, and a Free user gets `403 premium_required`.
 - **Changing plan.** Billing isn't integrated. `PUT /users/me/plan` switches plan in development and test, and returns 404 in production. Downgrading keeps existing routines but blocks new ones until the user is under the limit.
 
+### Account settings (Phase 9)
+
+- **Timezone changes** apply to everything computed from now on: today, tomorrow, buckets, schedules and statistics windows. Nothing stored is rewritten:
+  - completions keep their recorded local `completion_date`;
+  - `due_at` instants stay the same instant, so they are shown at the new local time;
+  - date-only `due_date` values keep their calendar date.
+
+  The web app refetches all data after a timezone change.
+- **Password change** (`POST /auth/password/change`):
+  - needs the current password (`400 invalid_password` otherwise);
+  - rejects the same password (`password_unchanged`);
+  - keeps this session and revokes every other one;
+  - emails the owner;
+  - is rate-limited per user.
+- **Account deletion** (`DELETE /users/me` with `{"password"}`):
+  - needs the password again;
+  - deletes the `users` row, and every table references `users` with `ON DELETE CASCADE`, so routines, activities, periods, completions, tasks, task events, subscriptions and tokens go in the same statement;
+  - clears the session cookies;
+  - frees the email address for re-registration.
+
 ### Subscriptions
 
 - A user with no current subscription is on the **free** plan.
