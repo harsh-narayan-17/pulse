@@ -18,5 +18,9 @@
     "test:api": "cd apps/api && uv run pytest",
     "test:web": "pnpm --filter web test",
     "test:e2e": "pnpm --filter web test:e2e"
+  },
+  "dependencies": {
+    "@neon/config": "^1.16.0",
+    "@neon/env": "^2.1.27"
   }
 }

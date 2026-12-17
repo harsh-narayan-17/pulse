@@ -35,14 +35,20 @@ All three services run in US East, a few milliseconds apart, so each API request
 
 ### 1. Neon (database)
 
-1. Create a project in region **AWS US East 1 (N. Virginia)** with **Postgres 16**, the same version as local development and CI.
-2. Copy the **direct** connection string, not the `-pooler` one. The app keeps its own small connection pool, and the pooled endpoint can conflict with psycopg's prepared statements.
-3. For backups, create a read-only role in the SQL editor:
-   ```sql
-   CREATE ROLE pulse_backup WITH LOGIN PASSWORD '<random>';
-   GRANT pg_read_all_data TO pulse_backup;
-   ```
-   Its connection string is `BACKUP_DATABASE_URL` below.
+The project is **Pulse** (`wild-feather-43317832`), in **AWS US East 1** on **Postgres 18**. CI tests against Postgres 18 too. Local development still runs 16 in Docker, which the app supports equally well.
+
+The repo is linked with `neon init`, which created `neon.ts` and `.neon`, and wrote the production branch's credentials to a git-ignored `.env.local` at the repo root. Neither app reads that file. It has two strings:
+- **`DATABASE_URL_UNPOOLED`** is the direct endpoint. This is the one the API and migrations use. The app keeps its own small connection pool, and the pooled endpoint can conflict with psycopg's prepared statements.
+- `DATABASE_URL` is the pooled endpoint (`-pooler` in the host). It's unused.
+
+For backups, a read-only role:
+
+```sql
+CREATE ROLE pulse_backup WITH LOGIN PASSWORD '<random>';
+GRANT pg_read_all_data TO pulse_backup;
+```
+
+Its connection string is `BACKUP_DATABASE_URL` below.
 
 ### 2. Gmail (email)
 
