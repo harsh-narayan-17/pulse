@@ -124,8 +124,9 @@ jobs:
 
   deploy-api:
     name: Deploy API to Cloud Run
-    # Pushes to main, or a manual run on main (the first deploy).
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Pushes to main, or a manual run on main (the first deploy). Skipped until Google
+    # Cloud is set up (infra/gcp/setup.sh and the GCP_* repository variables).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_PROJECT_ID != ''
     needs: [api, web]
     runs-on: ubuntu-latest
     timeout-minutes: 20
