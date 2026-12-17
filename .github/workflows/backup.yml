@@ -1,0 +1,45 @@
+# Nightly encrypted backup of the production database, kept for 30 days as a workflow
+# artifact. Encrypted with `age` to BACKUP_AGE_PUBLIC_KEY: only the holder of the
+# matching private key can read a backup (see docs/deployment.md, "Restore").
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # 03:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Install age
+        run: sudo apt-get update -q && sudo apt-get install -yq age
+      - name: Dump, check and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" && test -n "$AGE_RECIPIENT"
+          url="${DATABASE_URL/postgresql+psycopg:/postgresql:}"
+          name="pulse-$(date -u +%Y%m%dT%H%MZ).dump"
+          # A newer pg_dump can read older servers, so this keeps working after upgrades.
+          docker run --rm -e PGCONNECT_TIMEOUT=30 postgres:18-alpine \
+            pg_dump --format custom --no-owner --no-privileges "$url" > "$name"
+          # Refuse to keep a dump that can't be read back.
+          docker run --rm -i postgres:18-alpine pg_restore --list < "$name" | grep -q "TABLE DATA public users"
+          age --encrypt --recipient "$AGE_RECIPIENT" --output "$name.age" "$name"
+          rm "$name"
+          echo "BACKUP_FILE=$name.age" >> "$GITHUB_ENV"
+          ls -l "$name.age"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error

@@ -101,6 +101,7 @@ test("Today loads in one request and keeps routines and tasks in step", async ({
   await page.getByLabel("Task title").press("Enter");
   await expect(page.getByRole("button", { name: 'Edit "Call mum"' })).toBeVisible();
   await page.getByRole("link", { name: "Today" }).first().click();
-  await expect(page.getByText("Call mum")).toBeVisible();
+  // Production builds keep the previous page mounted (hidden) for instant back.
+  await expect(page.getByText("Call mum").filter({ visible: true })).toBeVisible();
   await expect(progress).toContainText("1 / 2 tasks");
 });

@@ -14,6 +14,7 @@ from fastapi import Request
 
 from app.core.config import get_settings
 from app.core.exceptions import RateLimitedError
+from app.core.proxy import CLIENT_IP_HEADER, proxy_verified
 
 
 class RateLimiter:
@@ -54,12 +55,21 @@ limiter = RateLimiter()
 
 
 def client_ip(request: Request) -> str:
-    """Client address, honouring X-Forwarded-For only for configured trusted proxies.
+    """Client address: the web app proxy's X-Pulse-Client-IP when the proxy secret is
+    configured and verified, else X-Forwarded-For for configured trusted proxies.
 
     Each trusted proxy appends the address it received the request from, so the client
     is the entry `forwarded_hops` positions from the right.
     """
-    hops = get_settings().forwarded_hops
+    settings = get_settings()
+    if settings.proxy_secret:
+        # ProxyGuardMiddleware has already checked the secret on /api/ requests.
+        forwarded_ip = request.headers.get(CLIENT_IP_HEADER, "").strip()
+        if forwarded_ip and proxy_verified(
+            {k.lower(): v for k, v in request.headers.raw}, settings.proxy_secret
+        ):
+            return forwarded_ip
+    hops = settings.forwarded_hops
     if hops > 0:
         forwarded = [
             part.strip()

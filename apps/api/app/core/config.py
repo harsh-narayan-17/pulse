@@ -28,20 +28,50 @@ class Settings(BaseSettings):
     refresh_reuse_grace_seconds: int = 30
     email_verification_ttl_hours: int = 48
     password_reset_ttl_minutes: int = 60
+    # A reset request always takes at least this long, so the time a real email send
+    # takes can't reveal whether an account exists.
+    password_reset_min_seconds: float = 2.5
     # Secure cookies require HTTPS; defaults to on in production only.
     cookie_secure: bool | None = None
 
     # --- Web app & email --------------------------------------------------------------
     # Public URL of the Next.js app; used to build links in emails.
     web_app_url: str = "http://localhost:3000"
-    # "console" logs emails (development); "memory" keeps them for tests.
-    email_backend: Literal["console", "memory"] = "console"
+    # "console" logs emails (development); "memory" keeps them for tests; "smtp" sends
+    # them (production, e.g. Gmail with an app password).
+    email_backend: Literal["console", "memory", "smtp"] = "console"
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587  # STARTTLS
+    smtp_username: str = ""
+    smtp_password: str = ""
+    email_from: str = ""  # defaults to smtp_username
+    email_from_name: str = "Pulse"
+    smtp_timeout_seconds: float = 10
 
     # --- Rate limiting ----------------------------------------------------------------
     rate_limit_enabled: bool = True
     # Number of trusted reverse proxies in front of the API that append to
     # X-Forwarded-For. 0 = use the TCP peer address.
     forwarded_hops: int = 0
+    # Shared secret the web app's proxy adds to every API request (X-Pulse-Proxy). When
+    # set, /api/ requests without it are refused and the client address comes from the
+    # proxy's X-Pulse-Client-IP. Required in production, where the API's own URL is
+    # public: it stops callers bypassing the web app and spoofing their address.
+    proxy_secret: str = ""
+
+    # --- Monitoring -------------------------------------------------------------------
+    sentry_dsn: str = ""
+    # Short git SHA of the deployed build, for error grouping.
+    release: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        """Accept a provider's plain URL (Neon gives `postgresql://...`)."""
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -63,6 +93,13 @@ class Settings(BaseSettings):
                 raise ValueError(f"CORS_ORIGINS must be explicit https:// origins, not {bad}")
             if self.cookie_secure is False:
                 raise ValueError("COOKIE_SECURE can't be disabled in production")
+            if len(self.proxy_secret) < 32:
+                raise ValueError("PROXY_SECRET must be set to a random value of 32+ characters")
+            # Console email would write password-reset links into the logs.
+            if self.email_backend != "smtp":
+                raise ValueError("EMAIL_BACKEND must be smtp in production")
+            if not (self.smtp_username and self.smtp_password):
+                raise ValueError("SMTP_USERNAME and SMTP_PASSWORD are required in production")
         return self
 
     @property

@@ -10,7 +10,8 @@ pulse/
     web/        Next.js (App Router) + TypeScript + Tailwind CSS
     api/        FastAPI + SQLAlchemy 2.0 + Alembic (modular monolith)
   docs/         PRD and design references
-  infra/        Local infrastructure helpers (Postgres init scripts)
+  infra/        Postgres init scripts; gcp/ holds the Google Cloud setup and billing kill switch
+  .github/      CI, deploy and nightly backup workflows
   docker-compose.yml
 ```
 
@@ -125,3 +126,7 @@ To try it in Swagger, open http://localhost:8000/docs and call `POST /api/v1/aut
 - `main` holds reviewed work. Each PRD phase is built on its own branch (`phase-N-short-name`) and merged after review.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, optionally scoped, e.g. `feat(api): add task endpoints`.
 - Never commit `.env` files; update the matching `.env.example` instead.
+
+## Deployment
+
+Production runs at $0 on Vercel (web), Cloud Run (API) and Neon (Postgres), with a billing kill switch. Setup, everyday deploys, rollback and restore are in [`docs/deployment.md`](docs/deployment.md).

@@ -10,7 +10,8 @@ from app.core.database import Base
 config = context.config
 # The ini-file `sqlalchemy.url` may be overridden (e.g. by tests); otherwise use app settings.
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", get_settings().database_url)
+    # ConfigParser treats "%" as interpolation; URL-encoded passwords contain it.
+    config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
     # Keep application loggers alive when migrations run in-process (tests, startup).

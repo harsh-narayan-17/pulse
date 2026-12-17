@@ -14,7 +14,17 @@ NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+engine = create_engine(
+    get_settings().database_url,
+    # A serverless database (Neon) drops connections when it sleeps after 5 idle
+    # minutes: check each connection before use, retire them before that, and give a
+    # sleeping database a few seconds to wake.
+    pool_pre_ping=True,
+    pool_recycle=240,
+    pool_size=5,
+    max_overflow=5,
+    connect_args={"connect_timeout": 15},
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

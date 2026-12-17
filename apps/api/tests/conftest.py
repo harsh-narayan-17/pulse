@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 os.environ["ENVIRONMENT"] = "test"
 os.environ["EMAIL_BACKEND"] = "memory"
 os.environ["FORWARDED_HOPS"] = "0"
+os.environ["PASSWORD_RESET_MIN_SECONDS"] = "0"
+os.environ["PROXY_SECRET"] = ""
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://pulse:pulse@localhost:5433/pulse_test"
 )
