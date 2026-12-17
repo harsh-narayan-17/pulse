@@ -1,8 +1,6 @@
 import type { NextConfig } from "next";
 
-// Where the FastAPI backend lives. The browser never calls it directly: requests to
-// /api/v1/* on the web origin are proxied, so session cookies stay first-party.
-const apiUrl = (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+// /api/v1/* is forwarded to the API by src/proxy.ts (it adds the proxy credentials).
 
 // Sent with every page. A full script CSP needs per-request nonces (Phase 11); these
 // directives are safe with Next's inline scripts and stop framing, plugins and
@@ -35,13 +33,6 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
-  },
-  async rewrites() {
-    return {
-      beforeFiles: [{ source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` }],
-      afterFiles: [],
-      fallback: [],
-    };
   },
 };
 

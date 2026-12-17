@@ -1,10 +1,13 @@
 import contextlib
+import logging
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.common.dependencies import DbSession
 from app.common.schemas import ErrorResponse
+from app.core.config import get_settings
 from app.core.email import EmailSender, get_email_sender
 from app.core.exceptions import UnauthorizedError, error_response
 from app.core.rate_limit import limit_by_ip, limiter
@@ -26,6 +29,8 @@ from app.modules.auth.schemas import (
 )
 from app.modules.auth.tokens import InvalidAccessTokenError, decode_access_token
 from app.modules.users.schemas import UserOut
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/auth",
@@ -129,9 +134,17 @@ def resend_verification(user: CurrentUser, db: DbSession, sender: Sender) -> Non
     dependencies=[Depends(limit_by_ip("reset-request", 10, HOUR))],
 )
 def request_password_reset(body: PasswordResetRequestIn, db: DbSession, sender: Sender) -> None:
-    """Email a reset link. Always responds 202, whether or not the account exists."""
+    """Email a reset link. Always responds 202, after the same minimum time, whether or
+    not the account exists."""
+    started = time.monotonic()
     limiter.hit(f"reset-request:email:{service.normalize_email(body.email)}", 3, HOUR)
     service.request_password_reset(db, body.email, sender)
+    floor = get_settings().password_reset_min_seconds
+    elapsed = time.monotonic() - started
+    if elapsed < floor:
+        time.sleep(floor - elapsed)
+    elif floor:
+        logger.warning("Password reset took %.1fs, longer than its %.1fs floor", elapsed, floor)
 
 
 @router.post(

@@ -1,9 +1,11 @@
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from starlette.requests import Request
 
-from app.core.config import Settings
+from app.core.config import INSECURE_DEV_SECRET, Settings
 from app.core.exceptions import RateLimitedError
 from app.core.rate_limit import RateLimiter, client_ip
 from tests.auth.helpers import AUTH, PASSWORD, error_code, login, register
@@ -83,14 +85,24 @@ def test_trusted_origin_and_safe_methods_allowed(client: TestClient) -> None:
 # --- Configuration -----------------------------------------------------------------------
 
 
+# Everything else production requires, so each test isolates one setting.
+COMPLETE_PRODUCTION: dict[str, Any] = {
+    "environment": "production",
+    "jwt_secret": "x" * 48,
+    "cors_origins": ["https://pulse.example"],
+    "proxy_secret": "p" * 40,
+    "email_backend": "smtp",
+    "smtp_username": "pulse.app@gmail.com",
+    "smtp_password": "app-password",
+}
+
+
 def test_production_requires_real_jwt_secret() -> None:
     with pytest.raises(ValidationError):
-        Settings(environment="production")
+        Settings(**(COMPLETE_PRODUCTION | {"jwt_secret": INSECURE_DEV_SECRET}))
     with pytest.raises(ValidationError):
-        Settings(environment="production", jwt_secret="too-short")
-    settings = Settings(
-        environment="production", jwt_secret="x" * 48, cors_origins=["https://pulse.example"]
-    )
+        Settings(**(COMPLETE_PRODUCTION | {"jwt_secret": "too-short"}))
+    settings = Settings(**COMPLETE_PRODUCTION)
     assert settings.secure_cookies is True
     assert Settings(environment="development").secure_cookies is False
 
@@ -106,7 +118,7 @@ def test_production_requires_real_jwt_secret() -> None:
 )
 def test_production_refuses_unsafe_cors_and_cookies(overrides: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
-        Settings(environment="production", jwt_secret="x" * 48, **overrides)  # type: ignore[arg-type]
+        Settings(**(COMPLETE_PRODUCTION | overrides))
 
 
 def test_development_allows_local_http_origins() -> None:

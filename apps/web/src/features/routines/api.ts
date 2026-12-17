@@ -148,5 +148,10 @@ export function useSetPlan() {
   });
 }
 
-/** Whether the development plan switch is offered (never in production builds). */
-export const PLAN_SWITCH_AVAILABLE = process.env.NODE_ENV !== "production";
+/**
+ * Whether the development plan switch is offered: in development, and in production
+ * builds only when NEXT_PUBLIC_PLAN_SWITCH=true (CI's end-to-end build). The deployed
+ * app never sets it, and the production API refuses plan switches regardless.
+ */
+export const PLAN_SWITCH_AVAILABLE =
+  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_PLAN_SWITCH === "true";

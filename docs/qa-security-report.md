@@ -75,8 +75,8 @@ New in this phase:
 
 ### Accepted risks and follow-ups
 
-- **No script CSP on the web app yet.** A strict `script-src` needs per-request nonces, which belong with the deployment work in Phase 11. React escapes all rendered text, there is no `dangerouslySetInnerHTML`, and the session cookies are HttpOnly, so an XSS bug couldn't steal tokens.
-- **Rate limits are kept in memory**, so they're per process. They need Redis or a similar shared store once the API runs as more than one instance (Phase 11).
+- **No script CSP on the web app.** A strict `script-src` needs per-request nonces, and nonces force every page to render dynamically, which gives up the static shells that `cacheComponents` serves. Re-checked in Phase 11 and kept as an accepted risk: React escapes all rendered text, there is no `dangerouslySetInnerHTML`, and the session cookies are HttpOnly, so an XSS bug couldn't steal tokens.
+- **Rate limits are kept in memory**, so they're per process. Resolved for now in Phase 11: production runs a single instance (`--max-instances 1`, needed for $0 anyway), and the web proxy passes the real client address. A shared store is needed only if the API ever runs more than one instance.
 - **Email verification isn't required to use the app**, which matches the PRD: unverified accounts work, and Settings shows "Not verified" with a resend button.
 
 ## Performance
