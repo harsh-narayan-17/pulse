@@ -1,5 +1,6 @@
-# Pulse API image (Cloud Run). The same image runs the service and, with
-# `alembic upgrade head`, the migration job.
+# Pulse API production image, for running the production build locally or on any
+# container host (production itself runs on Vercel, see docs/deployment.md). The same
+# image runs the service and, with `alembic upgrade head`, the migrations.
 
 FROM python:3.13-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /bin/uv

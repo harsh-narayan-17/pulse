@@ -43,7 +43,7 @@ def test_proxied_requests_work_and_health_stays_open(client: TestClient, guarded
     register(client)
     assert client.get("/api/v1/users/me").status_code == 200
     del client.headers["X-Pulse-Proxy"]
-    assert client.get("/health").status_code == 200  # Cloud Run probe and warm-up ping
+    assert client.get("/health").status_code == 200  # smoke test and warm-up ping
 
 
 def test_rate_limits_use_the_address_the_proxy_reports(client: TestClient, guarded: None) -> None:

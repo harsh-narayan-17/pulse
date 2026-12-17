@@ -45,7 +45,7 @@ def create_app() -> FastAPI:
     app.add_middleware(ProxyGuardMiddleware)
     app.add_middleware(RequestContextMiddleware)
 
-    # Health checks live at the root so Cloud Run / load balancers can probe them.
+    # Health checks live at the root so hosts, smoke tests and warm-up pings can probe them.
     app.include_router(health_router)
     app.include_router(api_router)
 

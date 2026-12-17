@@ -1,45 +1,42 @@
 # Deploying Pulse
 
-Pulse runs entirely on free tiers. A budget kill switch makes the worst case "the API goes offline", never a bill.
+Pulse runs entirely on free plans that have no payment method attached. The worst case is "a service pauses until next month", never a bill.
 
 ```
-Browser ──► Vercel (Next.js, iad1) ──/api/v1/* + proxy secret──► Cloud Run (FastAPI, us-east4) ──► Neon Postgres (aws us-east-1)
-                                                                   ▲
-                       Cloud Scheduler: GET /health every 5 min ───┘   (keeps the API warm; never touches the database)
+Browser ──► Vercel project "pulse" (Next.js, iad1) ──/api/v1/* + proxy secret──► Vercel project "pulse-api" (FastAPI, iad1) ──► Neon Postgres (aws us-east-1)
 ```
 
-All three services run in US East, a few milliseconds apart, so each API request's database queries stay fast. Outbound data from Cloud Run is only free within North America.
+The web app and the API are two separate Vercel projects built from this repo. Both run in Washington DC (iad1), a few milliseconds from the Neon database in AWS US East 1.
 
-## Free-tier budget
+**Deviation from the PRD.** The PRD puts the API on Google Cloud Run. In India, Google requires an upfront prepayment to open a billing account, which breaks the "pay nothing" goal, so the API runs as a Vercel Python function instead. A trial deploy of the unchanged app passed every check (sign-up to statistics, proxy guard, cookies, headers) before the switch. The Dockerfile stays, for running the production image locally.
+
+## Free-plan budget
 
 | Service | Free allowance | What Pulse uses |
 | --- | --- | --- |
-| Vercel Hobby | Personal, non-commercial use | The web app. Move to Pro before charging for Premium. |
-| Cloud Run | 180k vCPU-seconds, 360k GiB-seconds and 2M requests a month; 1 GiB egress within North America | 1 instance at most, scales to zero, ~9k warm-up pings a month |
-| Neon | 100 CU-hours a month (about 400 hours awake at the smallest size), 5 GB transfer, small storage; sleeps after 5 idle minutes | Awake only while in use; a few MB of data |
-| Artifact Registry | 0.5 GB | 3 newest images (~80 MB each), older ones deleted daily |
-| Secret Manager | 6 active secret versions, 10k reads a month | 4 secrets |
-| Cloud Scheduler | 3 jobs per billing account | 1 (the warm-up ping) |
-| GitHub Actions | 2,000 minutes a month (private repo) | ~10 minutes per PR, ~5 per deploy, ~1 per nightly backup |
-| Gmail SMTP | ~500 emails a day | Verification and reset emails |
+| Vercel Hobby (2 projects) | Per account: 1M function invocations, 4 hours of active CPU, 100 GB transfer a month. Personal, non-commercial use only | The web app and the API. Waiting on the database doesn't count as active CPU. Move to Pro before charging for Premium |
+| Neon Free | 100 CU-hours a month (about 400 hours awake at the smallest size), 5 GB transfer, small storage; sleeps after 5 idle minutes | Awake only while in use; a few MB of data |
+| GitHub Actions | 2,000 minutes a month (private repo) | About 10 minutes per PR, 5 per deploy, 1 per nightly backup |
+| Gmail SMTP | About 500 emails a day | Verification and reset emails |
 | Sentry (optional) | Free Developer plan | API errors only, no tracing |
 
-**Rules that keep it at $0**
+If a Vercel or Neon limit is ever reached, that service pauses until the monthly reset. Neither plan has a card on file, so neither can charge.
 
-- Never set Cloud Run `--min-instances` above 0. An always-on instance costs about $45 a month; the warm-up ping does the same job for free.
-- The ping must stay on `/health`. Pinging `/health/ready` would query the database every 5 minutes, so Neon would never sleep and would exhaust its 100 hours mid-month.
-- Keep `--max-instances 1`. It caps cost, and the in-memory rate limiter is only correct within a single instance.
-- Don't add load balancers, Redis, extra regions or paid add-ons without revisiting this table.
+**Rules that keep it at $0 and working**
+
+- Anything that pings the API to keep it warm must call `/health`, never `/health/ready`. `/health/ready` queries the database, so Neon would never sleep and would use up its 100 hours mid-month.
+- Keep both Vercel projects on Hobby with no card added, and don't add paid add-ons, extra regions, Redis or other services without revisiting this table.
+- Rate limits are stored in Postgres (`rate_limit_hits`), so they hold across however many copies of the API Vercel runs. Don't move them back into memory.
 
 ## One-time setup
 
-### 1. Neon (database)
+### 1. Neon (database) ✅ done
 
 The project is **Pulse** (`wild-feather-43317832`), in **AWS US East 1** on **Postgres 18**. CI tests against Postgres 18 too. Local development still runs 16 in Docker, which the app supports equally well.
 
 The repo is linked with `neon init`, which created `neon.ts` and `.neon`, and wrote the production branch's credentials to a git-ignored `.env.local` at the repo root. Neither app reads that file. It has two strings:
-- **`DATABASE_URL_UNPOOLED`** is the direct endpoint. This is the one the API and migrations use. The app keeps its own small connection pool, and the pooled endpoint can conflict with psycopg's prepared statements.
-- `DATABASE_URL` is the pooled endpoint (`-pooler` in the host). It's unused.
+- **`DATABASE_URL`** is the pooled endpoint (`-pooler` in the host). The **API** uses it: Vercel can run several copies of the API, and Neon's pooler shares a few database connections between them. The API turns off psycopg's server-side prepared statements on pooled URLs.
+- **`DATABASE_URL_UNPOOLED`** is the direct endpoint. **Migrations and backups** use it, because they need a session of their own.
 
 **Backups** use `pulse_backup`, a read-only role without Neon's superuser privileges. It was created and checked on 17 Dec 2026:
 
@@ -54,100 +51,93 @@ It was tested on a temporary branch of production, which was then deleted:
 2. A `pg_dump` as `pulse_backup` read all 11 tables and `task_events_seq_seq`.
 3. A write as `pulse_backup` was refused.
 
-The GitHub `production` environment, restricted to `main`, holds:
-- `DATABASE_URL`: the owner role, direct endpoint, used for migrations;
-- `BACKUP_DATABASE_URL`: the `pulse_backup` role, direct endpoint.
-
 ### 2. Gmail (email)
 
 Use a dedicated Gmail account for Pulse:
 1. Turn on 2-Step Verification.
 2. Create an **app password** under Security › App passwords.
-3. Note the 16-letter password and the Gmail address.
+3. Keep the 16-letter password in your password manager and note the Gmail address.
 
-### 3. Google Cloud (API)
+### 3. Vercel API project (`pulse-api`)
+
+Created from the CLI, not from a Git import, so pushes never deploy it on their own: only CI does, after migrating the database. `apps/api/vercel.json` also turns Git deploys off, and pins the region to iad1.
 
 ```bash
-gcloud auth login
-gcloud projects create pulse-prod-<suffix>      # or use an existing project
-gcloud billing accounts list                     # note the ACCOUNT_ID
-PROJECT_ID=pulse-prod-<suffix> BILLING_ACCOUNT=<ACCOUNT_ID> infra/gcp/setup.sh
+cd apps/api
+vercel link --project pulse-api --yes      # creates the project; writes the git-ignored .vercel/
 ```
 
-The script is safe to re-run, and it never prints secret values. It sets up:
-- the APIs it needs;
-- the image registry, with cleanup;
-- service accounts;
-- secrets: it generates the JWT and proxy secrets, and asks for the Neon URL and the Gmail app password;
-- keyless GitHub deploys, limited to `main`;
-- the budget and its kill switch.
+Production environment variables (Settings › Environment Variables, or `vercel env add <NAME> production`). Pipe secret values in; never paste them into a terminal history or a chat:
 
-At the end it prints the GitHub variables to set.
+| Name | Value |
+| --- | --- |
+| `ENVIRONMENT` | `production` |
+| `LOG_FORMAT` | `json` |
+| `CORS_ORIGINS`, `WEB_APP_URL` | The web app's address, e.g. `https://pulse-iota-indol-46.vercel.app` |
+| `DATABASE_URL` | Neon's **pooled** URL |
+| `JWT_SECRET` | `openssl rand -base64 48` |
+| `PROXY_SECRET` | `openssl rand -hex 32`; the same value goes into the web project |
+| `EMAIL_BACKEND` | `smtp` |
+| `SMTP_USERNAME` | The Gmail address |
+| `SMTP_PASSWORD` | The Gmail app password |
+| `SENTRY_DSN` | Optional |
+
+The API refuses to start in production if any required value is missing or weak.
 
 ### 4. GitHub (CI/CD and backups)
 
-1. **Environment:** in Settings › Environments, create an environment named **production**, and restrict it to the `main` branch.
-2. **Variables** (Settings › Secrets and variables › Actions › Variables):
-   - `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_RUNTIME_SA`: printed by the setup script.
-   - `WEB_URL`: the Vercel address, for example `https://pulse-<name>.vercel.app`. The project name decides it, so it's known before the first deploy.
-   - `SMTP_USERNAME`: the Gmail address.
-   - `SENTRY_DSN`: optional.
-   - `BACKUP_AGE_PUBLIC_KEY`: from `age-keygen -o pulse-backup.key`. Copy the `public key: age1…` line. **Keep `pulse-backup.key` in your password manager, not in the repo.** Without it, backups can't be read.
-3. **Secrets in the production environment:**
-   - `DATABASE_URL`: the Neon direct connection string, used to run migrations.
-   - `BACKUP_DATABASE_URL`: the `pulse_backup` role's connection string.
+The **production** environment (restricted to `main`) holds the secrets; repository variables hold the rest.
+
+- **Secrets** in the `production` environment:
+  - `DATABASE_URL`: the owner role, **direct** endpoint, used for migrations. ✅
+  - `BACKUP_DATABASE_URL`: the `pulse_backup` role, direct endpoint. ✅
+  - `VERCEL_TOKEN`: a Vercel access token (Account Settings › Tokens), scoped to the team, used to deploy the API.
+- **Variables** (Settings › Secrets and variables › Actions › Variables):
+  - `WEB_URL`: the web app's address. ✅
+  - `API_URL`: the API's production address, e.g. `https://pulse-api.vercel.app`, for the smoke test.
+  - `VERCEL_ORG_ID` and `VERCEL_API_PROJECT_ID`: from `apps/api/.vercel/project.json` after `vercel link`. The deploy job is skipped until `VERCEL_API_PROJECT_ID` is set.
+  - `BACKUP_AGE_PUBLIC_KEY`: from `age-keygen -o pulse-backup.key`. Copy the `public key: age1…` line. **Keep `pulse-backup.key` in your password manager, not in the repo.** Without it, backups can't be read.
 
 ### 5. First API deploy
 
-Actions › CI › **Run workflow** on `main`. Once the API job is green:
+Actions › CI › **Run workflow** on `main`. The deploy job migrates the database, deploys, and smoke-tests the API.
 
-```bash
-infra/gcp/setup.sh warm            # with the same PROJECT_ID; starts the warm-up ping
-gcloud run services describe pulse-api --region us-east4 --format 'value(status.url)'
-```
+### 6. Vercel web project (`pulse`) ✅ imported
 
-### 6. Vercel (web app)
+1. Imported from GitHub with **Root Directory** `apps/web`; Vercel detects Next.js and pnpm. `apps/web/vercel.json` skips builds for branches other than `main`.
+2. Production environment variables:
+   - `API_URL`: the API's production address.
+   - `PROXY_SECRET`: the same value as the API project's.
+3. Settings › Functions › **Function Region**: Washington, D.C. (iad1), next to the API.
+4. Redeploy after changing environment variables: they apply only to new deployments.
 
-1. Import the GitHub repo. Set **Root Directory** to `apps/web`; Vercel detects Next.js and pnpm. The project name should match `WEB_URL`.
-2. Environment variables, for Production:
-   - `API_URL`: the Cloud Run URL from step 5.
-   - `PROXY_SECRET`: the value of `gcloud secrets versions access latest --secret pulse-proxy-secret`. Paste it directly into Vercel and don't save it anywhere else.
-3. Leave the function region at the default, **Washington D.C. (iad1)**, next to the API.
-4. Deploy. `apps/web/vercel.json` skips builds for branches other than `main`. A preview build would talk to the production API, and the API would refuse it anyway.
+### 7. Keeping the API warm (optional)
 
-### 7. Check production
+Vercel's Hobby plan has no always-warm option, and its own cron runs at most once a day. A free external pinger (for example cron-job.org) calling `GET <API_URL>/health` every 5 minutes keeps an API copy warm. That's about 8,600 requests a month of a 1M allowance, each a few milliseconds of CPU. It must be `/health` (see the rules above).
 
-- The web URL loads, and the browser address bar shows HTTPS.
+### 8. Check production
+
+- The web URL loads over HTTPS.
 - Sign up, verify the email from the real inbox, then use Today, Routines, Tasks, Statistics and Settings.
 - Run a password reset to the real inbox.
-- The API URL refuses direct calls: `curl <api>/api/v1/users/me` returns `403 proxy_required`.
+- The API refuses direct calls: `curl <API_URL>/api/v1/users/me` returns `403 proxy_required`.
 - Run a backup with Actions › Backup › Run workflow, then download it and test a restore (below).
 
 ## Everyday deploys
 
 Merge a PR into `main`. CI then:
 1. runs the API and web checks;
-2. builds and pushes the API image;
-3. runs the database migrations;
-4. deploys the new image to Cloud Run;
-5. smoke-tests it: `/health` must answer, and direct API calls must be refused.
+2. runs the database migrations over the direct URL;
+3. deploys the API to Vercel;
+4. smoke-tests it: `/health` and `/health/ready` must answer, and direct API calls must be refused.
 
-Vercel deploys the web app from the same commit at the same time.
+Vercel deploys the web app from the same commit through its Git integration, at the same time.
 
-**Migrations must be backward compatible.** They run before the new API goes live, and Vercel may finish before or after Cloud Run. Add columns and tables in one release, start using them in the same or a later release, and remove old ones only in a later release, once nothing reads them.
+**Migrations must be backward compatible.** They run before the new API goes live, and the web app may go live before or after the API. Add columns and tables in one release, start using them in the same or a later release, and remove old ones only in a later release, once nothing reads them.
 
 ## Rollback
 
-**API:** shift traffic back to the previous revision. This takes seconds and doesn't rebuild anything.
-
-```bash
-gcloud run revisions list --service pulse-api --region us-east4
-gcloud run services update-traffic pulse-api --region us-east4 --to-revisions <previous-revision>=100
-```
-
-The next deploy from `main` moves traffic to the new revision again. Fix the problem with a new commit rather than rewriting history.
-
-**Web:** Vercel › Deployments › pick the previous production deployment › **Instant Rollback**.
+**API and web:** Vercel › the project › Deployments › pick the previous production deployment › **Instant Rollback**. It takes seconds and doesn't rebuild. (`vercel rollback` does the same from the CLI.) The next deploy from `main` replaces it, so fix the problem with a new commit rather than rewriting history.
 
 **Database:**
 - **Recent mistake:** use Neon's point-in-time restore (Branches › Restore). The free plan's history window is short, a matter of hours.
@@ -166,17 +156,11 @@ docker run --rm -i postgres:18-alpine pg_restore --no-owner --dbname "<target-ur
 
 ## Operations
 
-- **Logs:** run `gcloud run services logs read pulse-api --region us-east4`, or use the Cloud Console. Every line is JSON and carries `request_id`, which users also see in error messages.
+- **Logs:** Vercel › `pulse-api` › Logs, or `vercel logs <API_URL>` from `apps/api`. Every line is JSON and carries `request_id`, which users also see in error messages. The Hobby plan keeps runtime logs only briefly, so set up Sentry for anything you need to look back on.
 - **Errors:** Sentry, when `SENTRY_DSN` is set. Reports contain no cookies, request bodies, query strings or user details.
 - **Rotate a secret:**
-  1. `printf %s "<new>" | gcloud secrets versions add <name> --data-file=-`
+  1. `vercel env rm <NAME> production`, then pipe the new value into `vercel env add <NAME> production` (from `apps/api`).
   2. Redeploy by re-running CI on main.
-  3. **Disable the old version** (`gcloud secrets versions disable <n> --secret <name>`) to stay within 6 active versions.
-  4. For the proxy secret, also update Vercel's `PROXY_SECRET` and redeploy the web app.
-  5. Rotating the JWT secret signs everyone out.
-- **If the kill switch fires**, billing on the project is turned off and the API stops serving.
-  1. Find out what cost money, using Billing › Reports.
-  2. Fix it.
-  3. Re-link billing with `gcloud billing projects link <project> --billing-account <id>`.
-
-  Budget alerts can lag spend by a few hours, so the switch caps a runaway cost at a few cents rather than guaranteeing exactly zero.
+  3. For the proxy secret, update the web project's `PROXY_SECRET` too and redeploy it. Requests fail between the two deploys, so do both together.
+  4. Rotating the JWT secret signs everyone out.
+- **If a free limit is reached**, Vercel or Neon pauses that service until the monthly reset. Check the project's Usage page to see what grew.

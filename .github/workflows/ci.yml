@@ -1,5 +1,6 @@
-# Checks every pull request; on main, checks again and then deploys the API.
-# The web app is deployed by Vercel's Git integration (main only, see apps/web/vercel.json).
+# Checks every pull request; on main, checks again, migrates the database and deploys
+# the API to Vercel. The web app is deployed by Vercel's Git integration (main only, see
+# apps/web/vercel.json).
 name: CI
 
 on:
@@ -123,39 +124,27 @@ jobs:
           retention-days: 7
 
   deploy-api:
-    name: Deploy API to Cloud Run
-    # Pushes to main, or a manual run on main (the first deploy). Skipped until Google
-    # Cloud is set up (infra/gcp/setup.sh and the GCP_* repository variables).
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_PROJECT_ID != ''
+    name: Deploy API to Vercel
+    # Pushes to main, or a manual run on main (the first deploy). Skipped until the
+    # Vercel API project exists (VERCEL_API_PROJECT_ID variable, VERCEL_TOKEN secret).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.VERCEL_API_PROJECT_ID != ''
     needs: [api, web]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     environment: production
     concurrency:
       group: deploy-production
       cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write # keyless sign-in to Google Cloud (Workload Identity Federation)
     env:
-      REGION: ${{ vars.GCP_REGION }}
-      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/pulse/api:${{ github.sha }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+      API_URL: ${{ vars.API_URL }}
     steps:
       - uses: actions/checkout@v7
-      - uses: google-github-actions/auth@v3
-        with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Build and push the image
-        run: |
-          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-          docker build -t "$IMAGE" apps/api
-          docker push "$IMAGE"
 
       # Migrations run before the new code goes live, so every migration must keep the
       # previous release working (add columns first, remove them in a later release).
+      # They use the direct (unpooled) Neon URL; the API itself uses the pooled one.
       - uses: astral-sh/setup-uv@v10.4.2 # exact release: no moving major tag is published
       - name: Migrate the production database
         working-directory: apps/api
@@ -166,24 +155,23 @@ jobs:
           uv sync --frozen --no-dev
           uv run alembic upgrade head
 
+      # Runtime settings and secrets live in the Vercel project (docs/deployment.md);
+      # only the release name changes per deploy. Git deploys are off for this project
+      # (apps/api/vercel.json), so this is the only way code reaches production.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - name: Deploy
+        working-directory: apps/api
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          gcloud run deploy pulse-api \
-            --image "$IMAGE" \
-            --region "$REGION" \
-            --service-account "${{ vars.GCP_RUNTIME_SA }}" \
-            --allow-unauthenticated \
-            --port 8080 \
-            --cpu 1 --memory 512Mi \
-            --min-instances 0 --max-instances 1 --concurrency 40 \
-            --cpu-throttling --timeout 60 \
-            --set-env-vars "ENVIRONMENT=production,LOG_FORMAT=json,CORS_ORIGINS=${{ vars.WEB_URL }},WEB_APP_URL=${{ vars.WEB_URL }},EMAIL_BACKEND=smtp,SMTP_USERNAME=${{ vars.SMTP_USERNAME }},SENTRY_DSN=${{ vars.SENTRY_DSN }},RELEASE=${GITHUB_SHA::7}" \
-            --set-secrets "DATABASE_URL=pulse-database-url:latest,JWT_SECRET=pulse-jwt-secret:latest,PROXY_SECRET=pulse-proxy-secret:latest,SMTP_PASSWORD=pulse-smtp-password:latest" \
-            --quiet
+          npm install --global vercel@69
+          vercel deploy --prod --yes --token "$VERCEL_TOKEN" --env "RELEASE=${GITHUB_SHA::7}"
 
       - name: Smoke test
         run: |
-          url=$(gcloud run services describe pulse-api --region "$REGION" --format 'value(status.url)')
-          curl -sf "$url/health"
+          curl -sf --retry 3 --retry-all-errors "$API_URL/health"
+          curl -sf --retry 3 --retry-all-errors "$API_URL/health/ready"
           # The API must refuse callers that skip the web app.
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/v1/users/me")" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/api/v1/users/me")" = 403
