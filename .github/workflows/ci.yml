@@ -37,7 +37,7 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # exact release: no moving major tag is published
         with:
           enable-cache: true
       - run: uv sync --frozen
@@ -84,7 +84,7 @@ jobs:
       NEXT_PUBLIC_PLAN_SWITCH: "true" # the tests upgrade via the dev plan switch
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # exact release: no moving major tag is published
         with:
           enable-cache: true
       - uses: pnpm/action-setup@v6
@@ -155,7 +155,7 @@ jobs:
 
       # Migrations run before the new code goes live, so every migration must keep the
       # previous release working (add columns first, remove them in a later release).
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # exact release: no moving major tag is published
       - name: Migrate the production database
         working-directory: apps/api
         env:
