@@ -14,6 +14,24 @@ NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
+
+def connect_args(database_url: str) -> dict[str, object]:
+    args: dict[str, object] = {
+        "connect_timeout": 15,
+        # Serverless hosts freeze idle instances; keepalives let a dead connection fail
+        # fast instead of hanging the next request.
+        "keepalives": 1,
+        "keepalives_idle": 30,
+        "keepalives_interval": 10,
+        "keepalives_count": 3,
+    }
+    if "-pooler." in database_url:
+        # Neon's pooler (PgBouncer, transaction mode) hands each transaction to any
+        # server connection, so don't rely on server-side prepared statements.
+        args["prepare_threshold"] = None
+    return args
+
+
 engine = create_engine(
     get_settings().database_url,
     # A serverless database (Neon) drops connections when it sleeps after 5 idle
@@ -23,7 +41,7 @@ engine = create_engine(
     pool_recycle=240,
     pool_size=5,
     max_overflow=5,
-    connect_args={"connect_timeout": 15},
+    connect_args=connect_args(get_settings().database_url),
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

@@ -1,0 +1,11 @@
+# Uploaded by `vercel deploy` from apps/api: send only what the API needs to run.
+.env*
+.venv
+.vercel
+.pytest_cache
+.mypy_cache
+.ruff_cache
+**/__pycache__
+tests
+Dockerfile
+.dockerignore

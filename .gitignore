@@ -32,3 +32,6 @@ htmlcov/
 playwright-report/
 test-results/
 .neon
+
+# Vercel CLI project links
+.vercel
