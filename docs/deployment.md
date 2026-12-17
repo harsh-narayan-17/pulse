@@ -41,14 +41,22 @@ The repo is linked with `neon init`, which created `neon.ts` and `.neon`, and wr
 - **`DATABASE_URL_UNPOOLED`** is the direct endpoint. This is the one the API and migrations use. The app keeps its own small connection pool, and the pooled endpoint can conflict with psycopg's prepared statements.
 - `DATABASE_URL` is the pooled endpoint (`-pooler` in the host). It's unused.
 
-For backups, a read-only role:
+**Backups** use `pulse_backup`, a read-only role without Neon's superuser privileges. It was created and checked on 17 Dec 2026:
 
-```sql
-CREATE ROLE pulse_backup WITH LOGIN PASSWORD '<random>';
-GRANT pg_read_all_data TO pulse_backup;
+```bash
+neon roles create --name pulse_backup --access read_only --project-id wild-feather-43317832
+# Neon grants it SELECT on future tables, but not on future sequences, which pg_dump also reads:
+psql "$DATABASE_URL_UNPOOLED" -c "ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public GRANT SELECT ON SEQUENCES TO pulse_backup"
 ```
 
-Its connection string is `BACKUP_DATABASE_URL` below.
+It was tested on a temporary branch of production, which was then deleted:
+1. Pulse's migrations ran on the branch.
+2. A `pg_dump` as `pulse_backup` read all 11 tables and `task_events_seq_seq`.
+3. A write as `pulse_backup` was refused.
+
+The GitHub `production` environment, restricted to `main`, holds:
+- `DATABASE_URL`: the owner role, direct endpoint, used for migrations;
+- `BACKUP_DATABASE_URL`: the `pulse_backup` role, direct endpoint.
 
 ### 2. Gmail (email)
 
