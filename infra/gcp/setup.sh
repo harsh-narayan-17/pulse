@@ -5,7 +5,9 @@
 #   infra/gcp/setup.sh warm     # after the first deploy: the warm-up ping
 #
 # Everything here fits Google's free tier. The budget kill switch turns billing off if
-# spend ever goes above BUDGET_AMOUNT (default 1 unit of the billing currency).
+# spend ever goes above BUDGET_AMOUNT (default 1 unit of the billing currency). Only
+# free-tier allowances are subtracted from spend: trial or promotional credits are not,
+# so paid usage trips the switch even while credits would have covered it.
 set -euo pipefail
 
 : "${PROJECT_ID:?Set PROJECT_ID}"
@@ -43,6 +45,11 @@ fi
 : "${BILLING_ACCOUNT:?Set BILLING_ACCOUNT (gcloud billing accounts list)}"
 
 step "Billing account linked"
+if [[ "$(gcloud billing accounts describe "$BILLING_ACCOUNT" --format 'value(open)')" != "True" ]]; then
+  echo "Billing account $BILLING_ACCOUNT is closed. Reopen it (or start a new one) at"
+  echo "https://console.cloud.google.com/billing, then run this again."
+  exit 1
+fi
 if [[ "$(gcloud billing projects describe "$PROJECT_ID" --format 'value(billingAccountName)')" \
   != "billingAccounts/$BILLING_ACCOUNT" ]]; then
   gcloud billing projects link "$PROJECT_ID" --billing-account "$BILLING_ACCOUNT"
@@ -78,20 +85,35 @@ create_secret() { # name, value
     printf '%s' "$2" | gcloud secrets create "$1" --data-file=- --replication-policy automatic
   fi
 }
-prompt_secret() { # name, question
+prompt_secret() { # name, question, [value from the environment]
   if exists gcloud secrets describe "$1"; then
     echo "  $1 exists (kept)"
     return
   fi
-  local value=""
+  local value="${3:-}"
+  if [[ -z "$value" && ! -t 0 ]]; then
+    echo "  $1 skipped (no terminal to ask in). Add it later with:"
+    echo "    gcloud secrets create $1 --data-file=- --replication-policy automatic"
+    echo "  (type the value, press Enter, then Ctrl-D), and re-run this script."
+    return
+  fi
   while [[ -z "$value" ]]; do read -rsp "  $2: " value && echo; done
   create_secret "$1" "$value"
 }
+# The Neon link (`neon init`) keeps the direct production URL in the git-ignored root
+# .env.local; use it rather than asking for it to be pasted.
+env_local_value() {
+  local file="$HERE/../../.env.local"
+  [[ -f "$file" ]] || return 0
+  sed -nE "s/^$1=[\"']?([^\"']*)[\"']?$/\1/p" "$file" | head -1
+}
 create_secret pulse-jwt-secret "$(openssl rand -base64 48 | tr -d '\n')"
 create_secret pulse-proxy-secret "$(openssl rand -hex 32)"
-prompt_secret pulse-database-url "Neon connection string (direct, not -pooler)"
-prompt_secret pulse-smtp-password "Gmail app password (16 letters)"
+prompt_secret pulse-database-url "Neon connection string (direct, not -pooler)" \
+  "$(env_local_value DATABASE_URL_UNPOOLED)"
+prompt_secret pulse-smtp-password "Gmail app password (16 letters)" "${SMTP_APP_PASSWORD:-}"
 for secret in "${SECRETS[@]}"; do
+  exists gcloud secrets describe "$secret" || continue
   gcloud secrets add-iam-policy-binding "$secret" --member "serviceAccount:$RUNTIME_SA" \
     --role roles/secretmanager.secretAccessor --quiet >/dev/null
 done
@@ -141,6 +163,7 @@ if ! grep -qx "Pulse zero-cost guard" < <(gcloud billing budgets list \
     --display-name "Pulse zero-cost guard" \
     --budget-amount "${BUDGET_AMOUNT}${CURRENCY}" \
     --filter-projects "projects/$PROJECT_ID" \
+    --credit-types-treatment include-specified-credits --filter-credit-types FREE_TIER \
     --threshold-rule percent=0.5 --threshold-rule percent=1.0 \
     --notifications-rule-pubsub-topic "projects/$PROJECT_ID/topics/billing-kill-switch"
 fi
