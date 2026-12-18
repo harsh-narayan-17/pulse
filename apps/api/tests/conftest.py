@@ -97,7 +97,8 @@ def make_client(app: FastAPI) -> Iterator[Callable[[], TestClient]]:
 
 
 @pytest.fixture(autouse=True)
-def _isolate_global_state() -> Iterator[None]:
+def _isolate_global_state(engine: Engine) -> Iterator[None]:
+    # Depends on `engine` so the schema (including rate_limit_hits) exists first.
     limiter.reset()
     memory_sender.outbox.clear()
     yield

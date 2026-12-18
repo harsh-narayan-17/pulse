@@ -10,7 +10,7 @@ pulse/
     web/        Next.js (App Router) + TypeScript + Tailwind CSS
     api/        FastAPI + SQLAlchemy 2.0 + Alembic (modular monolith)
   docs/         PRD and design references
-  infra/        Postgres init scripts; gcp/ holds the Google Cloud setup and billing kill switch
+  infra/        Postgres init scripts
   .github/      CI, deploy and nightly backup workflows
   docker-compose.yml
 ```
@@ -129,4 +129,4 @@ To try it in Swagger, open http://localhost:8000/docs and call `POST /api/v1/aut
 
 ## Deployment
 
-Production runs at $0 on Vercel (web), Cloud Run (API) and Neon (Postgres), with a billing kill switch. Setup, everyday deploys, rollback and restore are in [`docs/deployment.md`](docs/deployment.md).
+Production runs at $0, with no card on file, on Vercel (web and API, as two projects) and Neon (Postgres). Setup, everyday deploys, rollback and restore are in [`docs/deployment.md`](docs/deployment.md).

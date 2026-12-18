@@ -1,27 +1,42 @@
-"""In-process sliding-window rate limiter.
+"""Sliding-window rate limiter backed by Postgres.
 
-Deliberately simple (the PRD rules out Redis for the initial build): limits are per
-API instance, which is enough to blunt brute-force and abuse on auth endpoints. If the
-API scales to many instances, move this behind the same interface onto Redis.
+Production runs as serverless functions (Vercel), where several copies of the API can
+serve requests at once, so counts kept in memory would only be correct per copy. Each
+hit is a row in `rate_limit_hits`; a transaction-scoped advisory lock per key makes the
+check-then-record step atomic across copies. A hit is committed in its own transaction,
+so it counts even when the request that made it fails (a wrong password, say).
 """
 
-import threading
 import time
-from collections import deque
 from collections.abc import Callable
 
 from fastapi import Request
+from sqlalchemy import BigInteger, Double, Identity, Index, Text, delete, func, insert, select
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import get_settings
+from app.core.database import Base, engine
 from app.core.exceptions import RateLimitedError
 from app.core.proxy import CLIENT_IP_HEADER, proxy_verified
 
+# Longest window any limit uses is an hour; rows older than this are always stale.
+STALE_AFTER_SECONDS = 24 * 60 * 60
+SWEEP_EVERY = 500
+
+
+class RateLimitHit(Base):
+    __tablename__ = "rate_limit_hits"
+    __table_args__ = (Index("ix_rate_limit_hits_key_hit_at", "key", "hit_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    key: Mapped[str] = mapped_column(Text)
+    # Unix time in seconds; every API copy reads the same (NTP-synchronised) wall clock.
+    hit_at: Mapped[float] = mapped_column(Double)
+
 
 class RateLimiter:
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
         self._clock = clock
-        self._hits: dict[str, deque[float]] = {}
-        self._lock = threading.Lock()
         self._calls = 0
 
     def hit(self, key: str, limit: int, window_seconds: float) -> None:
@@ -29,26 +44,32 @@ class RateLimiter:
         if not get_settings().rate_limit_enabled:
             return
         now = self._clock()
-        with self._lock:
-            hits = self._hits.setdefault(key, deque())
-            while hits and hits[0] <= now - window_seconds:
-                hits.popleft()
-            if len(hits) >= limit:
-                retry_after = max(1, int(hits[0] + window_seconds - now) + 1)
+        cutoff = now - window_seconds
+        with engine.begin() as connection:
+            # Serialises concurrent hits on the same key, in every API copy.
+            connection.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
+            count, oldest = connection.execute(
+                select(func.count(), func.min(RateLimitHit.hit_at)).where(
+                    RateLimitHit.key == key, RateLimitHit.hit_at > cutoff
+                )
+            ).one()
+            if count >= limit:
+                retry_after = max(1, int(oldest + window_seconds - now) + 1)
                 raise RateLimitedError(headers={"Retry-After": str(retry_after)})
-            hits.append(now)
+            connection.execute(
+                delete(RateLimitHit).where(RateLimitHit.key == key, RateLimitHit.hit_at <= cutoff)
+            )
+            connection.execute(insert(RateLimitHit).values(key=key, hit_at=now))
             self._calls += 1
-            if self._calls % 1000 == 0:
-                self._sweep(now, window_seconds)
-
-    def _sweep(self, now: float, window_seconds: float) -> None:
-        stale = [k for k, v in self._hits.items() if not v or v[-1] <= now - window_seconds]
-        for key in stale:
-            del self._hits[key]
+            if self._calls % SWEEP_EVERY == 0:
+                # Keys that are never hit again would otherwise keep their rows.
+                connection.execute(
+                    delete(RateLimitHit).where(RateLimitHit.hit_at < now - STALE_AFTER_SECONDS)
+                )
 
     def reset(self) -> None:
-        with self._lock:
-            self._hits.clear()
+        with engine.begin() as connection:
+            connection.execute(delete(RateLimitHit))
 
 
 limiter = RateLimiter()

@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://pulse:pulse@localhost:5433/pulse"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
     log_level: str = "INFO"
-    # "json" emits one JSON object per line (Cloud Run friendly); "console" is human-readable.
+    # "json" emits one JSON object per line (for hosted log viewers); "console" is human-readable.
     log_format: Literal["json", "console"] = "console"
 
     # --- Auth -------------------------------------------------------------------------

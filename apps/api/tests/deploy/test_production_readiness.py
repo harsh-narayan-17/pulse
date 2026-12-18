@@ -43,7 +43,7 @@ def test_proxied_requests_work_and_health_stays_open(client: TestClient, guarded
     register(client)
     assert client.get("/api/v1/users/me").status_code == 200
     del client.headers["X-Pulse-Proxy"]
-    assert client.get("/health").status_code == 200  # Cloud Run probe and warm-up ping
+    assert client.get("/health").status_code == 200  # smoke test and warm-up ping
 
 
 def test_rate_limits_use_the_address_the_proxy_reports(client: TestClient, guarded: None) -> None:
@@ -265,3 +265,72 @@ def test_production_hides_the_api_schema(monkeypatch: pytest.MonkeyPatch) -> Non
 )
 def test_provider_database_urls_are_accepted_as_given(given: str, used: str) -> None:
     assert Settings(database_url=given).database_url == used
+
+
+# --- Serverless (several API copies) ------------------------------------------------------
+
+
+def test_rate_limits_are_shared_between_api_copies() -> None:
+    """Two limiter objects stand in for two serverless instances: they share one count."""
+    from app.core.exceptions import RateLimitedError
+    from app.core.rate_limit import RateLimiter
+
+    first, second = RateLimiter(), RateLimiter()
+    first.hit("shared", limit=3, window_seconds=60)
+    second.hit("shared", limit=3, window_seconds=60)
+    first.hit("shared", limit=3, window_seconds=60)
+    with pytest.raises(RateLimitedError):
+        second.hit("shared", limit=3, window_seconds=60)
+
+
+def test_concurrent_hits_never_exceed_the_limit() -> None:
+    import threading
+
+    from app.core.exceptions import RateLimitedError
+    from app.core.rate_limit import RateLimiter
+
+    limit, attempts = 5, 20
+    barrier = threading.Barrier(attempts)
+    allowed: list[bool] = []
+
+    def attempt() -> None:
+        copy = RateLimiter()  # each thread is its own "instance"
+        barrier.wait()
+        try:
+            copy.hit("burst", limit=limit, window_seconds=60)
+            allowed.append(True)
+        except RateLimitedError:
+            allowed.append(False)
+
+    threads = [threading.Thread(target=attempt) for _ in range(attempts)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert allowed.count(True) == limit
+    assert allowed.count(False) == attempts - limit
+
+
+def test_failed_requests_still_count_towards_the_limit(client: TestClient) -> None:
+    """Hits commit on their own, so a request that errors (wrong password) still counts."""
+    from tests.auth.helpers import login, register
+
+    register(client)
+    for _ in range(10):
+        assert login(client, password="wrong password!").status_code == 401
+    assert login(client).status_code == 429
+
+
+def test_pooled_neon_urls_disable_prepared_statements() -> None:
+    from app.core.database import connect_args
+
+    pooled = "postgresql+psycopg://u:p@ep-x-pooler.us-east-1.aws.neon.tech/db"
+    direct = "postgresql+psycopg://u:p@ep-x.us-east-1.aws.neon.tech/db"
+    assert connect_args(pooled)["prepare_threshold"] is None
+    assert "prepare_threshold" not in connect_args(direct)
+
+
+def test_vercel_entry_point_exposes_the_app() -> None:
+    import index  # apps/api/index.py, which Vercel loads
+
+    assert index.app.title
