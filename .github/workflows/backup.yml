@@ -17,8 +17,18 @@ jobs:
     timeout-minutes: 15
     environment: production
     steps:
+      # The official release, not Ubuntu's older package: it understands post-quantum
+      # (age1pq1…) keys, which current age-keygen creates by default.
       - name: Install age
-        run: sudo apt-get update -q && sudo apt-get install -yq age
+        env:
+          AGE_VERSION: v1.4.0
+          AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+        run: |
+          curl -sSfL -o age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
+          echo "$AGE_SHA256  age.tar.gz" | sha256sum --check --strict
+          tar -xzf age.tar.gz
+          sudo install age/age /usr/local/bin/age
+          age --version
       - name: Dump, check and encrypt
         env:
           DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
